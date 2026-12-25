@@ -1,0 +1,350 @@
+{
+const $ = i => document.getElementById(i), T = THREE, TAU = Math.PI * 2;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const N = 80, SEG = 80, TW = 1024, TH = 512, RMIN = .12, RMAX = 1.15, HMIN = .5, HMAX = 2.7;
+
+// --- Kayıt -------------------------------------------------------------
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('comlek.' + k)) ?? d; } catch { return d; } };
+const store = (k, v) => { try { localStorage.setItem('comlek.' + k, JSON.stringify(v)); return true; } catch { return false; } };
+const prof = Object.assign({ coins: 0, order: 0, open: [], amb: 0, count: 0 }, load('prof', {}));
+let shelf = load('shelf', []);
+const saveProf = () => store('prof', prof);
+
+// --- Siparişler: alttan üste yarıçaplar --------------------------------
+const ORDERS = [
+  { who: 'Ayşe Teyze', what: 'Kısa bir kâse', h: .85, r: [.45, .62, .82, .98, 1.05] },
+  { who: 'Kahveci Rıza', what: 'Uzun bardak', h: 1.5, r: [.5, .52, .55, .6, .66] },
+  { who: 'Çiçekçi Leyla', what: 'Lale vazosu', h: 2.1, r: [.45, .72, .8, .58, .36, .34, .5] },
+  { who: 'Balıkçı Hasan', what: 'Karınlı küp', h: 1.8, r: [.42, .78, 1.02, 1.05, .82, .5, .54] },
+  { who: 'Müze müdürü', what: 'İnce amfora', h: 2.5, r: [.28, .48, .72, .8, .62, .32, .26, .4] },
+  { who: 'Gelin Zehra', what: 'Kum saati vazo', h: 2.2, r: [.72, .66, .42, .3, .42, .66, .78] }
+];
+function curve(a, t) { // Catmull-Rom
+  const p = t * (a.length - 1), i = Math.min(a.length - 2, p | 0), f = p - i, g = k => a[clamp(k, 0, a.length - 1)];
+  const [A, B, C, D] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+  return .5 * (2 * B + (C - A) * f + (2 * A - 5 * B + 4 * C - D) * f * f + (3 * B - A - 3 * C + D) * f ** 3);
+}
+const curOrder = () => ORDERS[prof.order % ORDERS.length];
+
+// --- Durum -------------------------------------------------------------
+let stage = 'shape', R = [], Ht = .95, orderOn = false, tool = 'brush', color = '#1f4fa8', size = .35, finger = .4, glaze = 1, spin = true;
+let undo = [], viewing = null, dirty = true, fireT = 0, cursorT = .5, scored = 0, fresh = true;
+const lump = () => { Ht = .95; R = Array.from({ length: N + 1 }, (_, i) => .74 - .1 * (i / N) ** 3 - .05 * (1 - i / N) ** 6); dirty = true; };
+lump();
+
+// --- 3B sahne ----------------------------------------------------------
+const cv = $('gl'), rd = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+rd.shadowMap.enabled = true; rd.shadowMap.type = T.PCFSoftShadowMap; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1.1;
+const sc = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .1, 60);
+const key = new T.DirectionalLight(0xffffff, 2.5); key.position.set(-3.5, 5.5, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.bias = -.0006; key.shadow.normalBias = .03;
+Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3.5, bottom: -2.5, near: 1, far: 14 });
+const rim = new T.DirectionalLight(0xffffff, 1.4); rim.position.set(4, 2.5, -2);
+const hemi = new T.HemisphereLight(0xffffff, 0x8a5a3a, 1), fireL = new T.PointLight(0xff6a1a, 0, 9); fireL.position.set(0, .8, 1.8);
+sc.add(key, rim, hemi, fireL);
+const pm = new T.PMREMGenerator(rd);
+function envFor(A) { // parlak sırda yansıyacak pencere ve lambalar
+  const s = new T.Scene(), box = (c, i, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  s.background = new T.Color(A.wall).multiplyScalar(.5);
+  box(A.key, 7, 3, 5, -6, 3, 4); box(A.fill, 3, 2, 6, 7, 1, 1); box(0xffffff, 3, 6, 3, 0, 8, 0); box(0x9a5a30, .7, 14, 14, 0, -6, 0);
+  const t = pm.fromScene(s, .03).texture; sc.environment?.dispose(); sc.environment = t;
+}
+const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const std = (color, roughness, metalness = 0) => new T.MeshStandardMaterial({ color, roughness, metalness });
+// masa
+const wc = canvasOf(1024, 256), wx = wc.getContext('2d'); wx.fillStyle = '#9a5b30'; wx.fillRect(0, 0, 1024, 256);
+for (let i = 0; i < 260; i++) { wx.strokeStyle = i % 3 ? '#70401f33' : '#d08a4e2e'; wx.lineWidth = 1 + i % 3; const y = Math.random() * 256; wx.beginPath(); wx.moveTo(0, y); wx.bezierCurveTo(300, y + 9, 700, y - 9, 1024, y); wx.stroke(); }
+for (const y of [62, 128, 194]) { wx.fillStyle = '#42220f'; wx.fillRect(0, y, 1024, 3); }
+const wt = new T.CanvasTexture(wc); wt.colorSpace = T.SRGBColorSpace; wt.wrapS = T.RepeatWrapping; wt.repeat.x = 2;
+const table = new T.Mesh(new T.BoxGeometry(26, .3, 9), new T.MeshStandardMaterial({ map: wt, roughness: .7 })); table.position.set(0, -.85, 2.35); table.receiveShadow = true; sc.add(table);
+const lathe = (pts, mat) => { const m = new T.Mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 72), mat); m.castShadow = m.receiveShadow = true; return m; };
+const basin = lathe([[1.15, -.7], [1.55, -.68], [1.72, -.5], [1.8, -.16], [1.86, -.14], [1.9, -.18], [1.8, -.55], [1.6, -.72]], std(0x138f96, .3)); basin.material.side = 2;
+const wheel = new T.Group(), head = lathe([[0, -.6], [.35, -.6], [.35, -.14], [1.38, -.12], [1.42, -.08], [1.42, -.02], [1.38, 0], [0, 0]], std(0xc9cfcd, .38, .55)); wheel.add(head);
+for (const r of [.95, 1.12, 1.29]) { const o = new T.Mesh(new T.TorusGeometry(r, .008, 6, 72), std(0x7d8886, .5)); o.rotation.x = Math.PI / 2; wheel.add(o); }
+for (const [a, r, s] of [[.4, 1.2, .07], [2.3, 1.05, .1], [4.2, 1.28, .05], [5.1, 1.1, .06]]) { const o = new T.Mesh(new T.SphereGeometry(s, 16, 8), std(0x9c5c40, .4)); o.scale.y = .3; o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); wheel.add(o); }
+// masadaki aletler
+const props = new T.Group(), jar = lathe([[0, 0], [.34, 0], [.4, .3], [.36, .62], [.4, .68], [.35, .68], [.3, .4]], std(0xf1f5f0, .25)); jar.position.set(2.75, -.7, .1); props.add(jar);
+[[0x1f4fa8, -.12, .2], [0xe8452f, .05, -.15], [0xe0a066, .16, .1]].forEach(([c, x, a]) => { const h = new T.Mesh(new T.CylinderGeometry(.03, .025, 1.15), std(c, .5)); h.position.set(2.75 + x, .2, .1); h.rotation.z = -a; h.castShadow = true; props.add(h); const b = new T.Mesh(new T.ConeGeometry(.055, .22, 10), std(0x3a2419, .9)); b.position.set(2.75 + x + Math.sin(a) * .66, .2 + Math.cos(a) * .66, .1); b.rotation.z = -a; props.add(b); });
+const bowl = lathe([[0, 0], [.3, 0], [.52, .32], [.48, .32], [.28, .06], [0, .06]], std(0x1f4fa8, .25)); bowl.position.set(-2.75, -.7, .2); props.add(bowl);
+sc.add(basin, wheel, props);
+
+// --- Vazo --------------------------------------------------------------
+const pc = canvasOf(TW, TH), px = pc.getContext('2d', { willReadFrequently: true }), ptex = new T.CanvasTexture(pc);
+ptex.colorSpace = T.SRGBColorSpace; ptex.wrapS = T.RepeatWrapping; ptex.anisotropy = 8;
+function clayTex(fired) {
+  px.globalAlpha = 1; px.fillStyle = fired ? '#dd9a70' : '#a8674b'; px.fillRect(0, 0, TW, TH);
+  for (let i = 0; i < 420; i++) { // çark izleri
+    px.globalAlpha = .1 + Math.random() * .12; px.fillStyle = Math.random() < .5 ? (fired ? '#b8754e' : '#7d4630') : (fired ? '#f0b88f' : '#c98a68');
+    const w = 60 + Math.random() * 500, x = Math.random() * TW, y = Math.random() * TH, h = 1 + Math.random() * 3; px.fillRect(x, y, w, h); px.fillRect(x - TW, y, w, h);
+  }
+  px.globalAlpha = 1; ptex.needsUpdate = true;
+}
+clayTex(false);
+const bc = canvasOf(4, 512), bx = bc.getContext('2d'); for (let y = 0; y < 512; y++) { const v = 128 + 60 * Math.sin(y * .42) + 40 * Math.sin(y * .97 + 1); bx.fillStyle = `rgb(${v},${v},${v})`; bx.fillRect(0, y, 4, 1); }
+const btex = new T.CanvasTexture(bc);
+const outM = new T.MeshPhysicalMaterial({ map: ptex, bumpMap: btex, bumpScale: 1, roughness: .4, emissive: 0xff3c08, emissiveIntensity: 0 });
+const inM = new T.MeshStandardMaterial({ color: 0x9a5c42, roughness: .6, side: 2, emissive: 0xff3c08, emissiveIntensity: 0 });
+function grid(rows) {
+  const g = new T.BufferGeometry(), n = (rows + 1) * (SEG + 1), idx = [];
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3));
+  const uv = new Float32Array(n * 2);
+  for (let i = 0, k = 0; i <= rows; i++) for (let j = 0; j <= SEG; j++) { uv[k++] = j / SEG; uv[k++] = i / rows; }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < SEG; j++) { const a = i * (SEG + 1) + j, b = a + SEG + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+const IN = 30, outG = grid(N), inG = grid(IN), pot = new T.Group();
+for (const [g, m] of [[outG, outM], [inG, inM]]) { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; pot.add(o); }
+wheel.add(pot);
+const sin = [], cos = []; for (let j = 0; j <= SEG; j++) { sin.push(Math.sin(j / SEG * TAU)); cos.push(Math.cos(j / SEG * TAU)); }
+function fillGrid(g, prof2) {
+  const P = g.attributes.position.array, M = g.attributes.normal.array, n = prof2.length; let k = 0;
+  for (let i = 0; i < n; i++) {
+    const [r, y] = prof2[i], a = prof2[Math.max(0, i - 1)], b = prof2[Math.min(n - 1, i + 1)];
+    let nr = b[1] - a[1], ny = a[0] - b[0]; const l = Math.hypot(nr, ny) || 1; nr /= l; ny /= l;
+    for (let j = 0; j <= SEG; j++, k += 3) { P[k] = r * sin[j]; P[k + 1] = y; P[k + 2] = r * cos[j]; M[k] = nr * sin[j]; M[k + 1] = ny; M[k + 2] = nr * cos[j]; }
+  }
+  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+}
+const radius = t => { const p = clamp(t, 0, 1) * N, i = Math.min(N - 1, p | 0); return mix(R[i], R[i + 1], p - i); };
+function build() {
+  fillGrid(outG, R.map((r, i) => [r, i / N * Ht]));
+  const e = R[N], th = Math.min(.09, e * .5), p = [[e, Ht], [e - th * .12, Ht + .025], [e - th * .5, Ht + .037], [e - th * .88, Ht + .025], [e - th, Ht]];
+  for (let i = 5; i < IN; i++) { const t = 1 - (i - 4) / (IN - 5) * .93; p.push([Math.max(.04, radius(t) - .09), t * Ht]); }
+  p.push([0, .07 * Ht]); fillGrid(inG, p); dirty = false;
+}
+// temas halkası ve sipariş çizgisi
+const ring = new T.Mesh(new T.TorusGeometry(1, .012, 8, 72), new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: .85 })); ring.rotation.x = Math.PI / 2; ring.visible = false; sc.add(ring);
+const ghostG = new T.BufferGeometry(), ghost = new T.LineSegments(ghostG, new T.LineBasicMaterial({ color: 0xffe27a, depthTest: false, transparent: true })); ghost.renderOrder = 9; sc.add(ghost);
+function buildGhost() {
+  const o = curOrder(), v = [], tube = .012;
+  for (const s of [-1, 1]) for (let q = -1; q <= 1; q++) for (let i = 0; i < 60; i += 1) { if (i % 4 === 3) continue; const a = i / 60, b = (i + 1) / 60; v.push(s * curve(o.r, a) + q * tube / 2, a * o.h, 0, s * curve(o.r, b) + q * tube / 2, b * o.h, 0); }
+  const e = curve(o.r, 1); v.push(-e, o.h, 0, e, o.h, 0); ghostG.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+}
+function score() {
+  const o = curOrder(), top = Math.max(Ht, o.h); let d = 0, s = 0;
+  for (let i = 0; i <= 50; i++) { const y = i / 50 * top, a = y <= Ht ? radius(y / Ht) : 0, b = y <= o.h ? curve(o.r, y / o.h) : 0; d += Math.abs(a - b); s += b; }
+  return Math.round(clamp(100 - Math.max(0, d / s - .015) * 170, 0, 100));
+}
+// kıvılcımlar
+const spG = new T.BufferGeometry(), spA = new Float32Array(180), spk = new T.Points(spG, new T.PointsMaterial({ color: 0xffa040, size: .045, transparent: true }));
+for (let i = 0; i < 60; i++) { spA[i * 3] = (Math.random() - .5) * 3; spA[i * 3 + 1] = Math.random() * 3; spA[i * 3 + 2] = (Math.random() - .5) * 2; }
+spG.setAttribute('position', new T.BufferAttribute(spA, 3)); spk.visible = false; spk.frustumCulled = false; sc.add(spk);
+
+// --- Yerleşim ----------------------------------------------------------
+let vw = 1, vh = 1, ph = 0;
+function layout() {
+  vw = innerWidth; vh = innerHeight; const p = ph = $('panel').offsetHeight || ph, avail = Math.max(160, vh - p - 105);
+  rd.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); rd.setSize(vw, vh, false); cam.aspect = vw / vh;
+  const tan = Math.tan(14 * Math.PI / 180), d = Math.max(3.75 * vh / avail, 3.35 * vh / vw) / (2 * tan), el = .17, mid = 1.02;
+  cam.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, mid, 0);
+  cam.setViewOffset(vw, vh, 0, vh / 2 - (105 + avail / 2), vw, vh); cam.updateMatrixWorld();
+  Back.draw((1 - new T.Vector3(0, -.7, -2.1).project(cam).y) / 2 * vh);
+}
+function setAmb(i) {
+  prof.amb = i; saveProf(); const A = AMB[i]; Back.set(i); $('amb').textContent = A.name;
+  key.color.set(A.key); key.intensity = A.k; rim.color.set(A.fill); hemi.color.set(A.fill); hemi.intensity = A.f; envFor(A); Sound.mood(i); layout();
+}
+
+// --- Boyama ------------------------------------------------------------
+const COLORS = ['#1f4fa8', '#17a3a8', '#7fd0d8', '#e8452f', '#f08a3c', '#ffd35c', '#5b8f3a', '#1f5b46', '#f2a7b5', '#7b4a9e', '#6d3f2a', '#22252b', '#f7f4ea', '#dd9a70'];
+const poly = (c, p) => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); };
+// Her motif -0.5..0.5 karesine çizer
+const MOTIFS = {
+  nokta: { n: 'Nokta', d: c => { c.beginPath(); c.arc(0, 0, .26, 0, 7); c.fill(); } },
+  dalga: { n: 'Dalga', w: 1, d: c => { c.lineWidth = .16; for (const y of [-.2, .2]) { c.beginPath(); for (let i = 0; i <= 20; i++) c.lineTo(i / 20 - .5, y + Math.sin(i / 20 * TAU) * .14); c.stroke(); } } },
+  zikzak: { n: 'Zikzak', w: 1, d: c => { c.lineWidth = .15; c.beginPath(); c.moveTo(-.5, .3); c.lineTo(0, -.3); c.lineTo(.5, .3); c.stroke(); } },
+  yaprak: { n: 'Yaprak', d: c => { for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, .45); c.quadraticCurveTo(s * .5, .2, s * .38, -.25); c.quadraticCurveTo(0, -.1, 0, .45); c.fill(); } c.beginPath(); c.moveTo(0, .1); c.quadraticCurveTo(.24, -.2, 0, -.48); c.quadraticCurveTo(-.24, -.2, 0, .1); c.fill(); } },
+  lale: { n: 'Lale', cost: 25, d: c => { c.beginPath(); c.moveTo(0, .1); c.bezierCurveTo(-.42, .05, -.34, -.3, -.3, -.48); c.quadraticCurveTo(-.17, -.34, -.12, -.2); c.lineTo(0, -.5); c.lineTo(.12, -.2); c.quadraticCurveTo(.17, -.34, .3, -.48); c.bezierCurveTo(.34, -.3, .42, .05, 0, .1); c.fill(); c.lineWidth = .06; c.beginPath(); c.moveTo(0, .05); c.lineTo(0, .5); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, .48); c.quadraticCurveTo(s * .2, .4, s * .36, .12); c.quadraticCurveTo(s * .06, .2, 0, .48); c.fill(); } } },
+  yildiz: { n: 'Yıldız', cost: 45, d: c => { poly(c, Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? .31 : .47, a = i * TAU / 16; return [Math.sin(a) * r, Math.cos(a) * r]; })); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#f7f4ea'; c.beginPath(); c.arc(0, 0, .15, 0, 7); c.fill(); } },
+  balik: { n: 'Balık', cost: 70, d: c => { c.beginPath(); c.moveTo(.45, 0); c.quadraticCurveTo(.1, -.36, -.22, 0); c.lineTo(-.46, -.22); c.lineTo(-.4, 0); c.lineTo(-.46, .22); c.lineTo(-.22, 0); c.quadraticCurveTo(.1, .36, .45, 0); c.fill(); c.fillStyle = '#f7f4ea'; c.beginPath(); c.arc(.24, -.05, .045, 0, 7); c.fill(); } }
+};
+// Yüzeyde bir birimin dokuda kaç piksel ettiği; böylece çizimler yamulmaz
+function scaleAt(t) { const e = .02, s = (radius(t + e) - radius(t - e)) / (2 * e * Ht); return [TW / (TAU * Math.max(.1, radius(t))), TH / (Ht * Math.hypot(1, s))]; }
+function dab(a, t) { const [sx, sy] = scaleAt(t), r = .02 + size * .16, x = ((a / TAU) % 1 + 1) % 1 * TW, y = (1 - t) * TH; px.fillStyle = color; for (const o of [-TW, 0, TW]) { px.beginPath(); px.ellipse(x + o, y, r * sx, r * sy, 0, 0, 7); px.fill(); } }
+function stampRing(t) {
+  const [, sy] = scaleAt(t), y = (1 - t) * TH;
+  if (tool === 'band') { px.fillStyle = color; const h = (.03 + size * .4) * sy; px.fillRect(0, y - h / 2, TW, h); return; }
+  const m = MOTIFS[tool], s = .16 + size * .5, n = Math.max(3, Math.round(TAU * radius(t) / (s * (m.w ? 1 : 1.12)))), cw = TW / n;
+  for (let i = 0; i < n; i++) { px.save(); px.translate((i + .5) * cw, y); px.scale(cw / (m.w ? 1 : 1.12), s * sy); px.fillStyle = px.strokeStyle = color; m.d(px); px.restore(); }
+}
+const snap = () => { const c = canvasOf(TW, TH); c.getContext('2d').drawImage(pc, 0, 0); return c; };
+function pushUndo() { undo.push(stage === 'shape' ? { R: R.slice(), Ht } : { c: snap() }); if (undo.length > 14) undo.shift(); syncUndo(); }
+function doUndo() { const u = undo.pop(); if (!u) return; if (u.c) { px.drawImage(u.c, 0, 0); ptex.needsUpdate = true; } else { R = u.R; Ht = u.Ht; dirty = true; } syncUndo(); draftSoon(); }
+const syncUndo = () => { const b = $('undo'); if (b) b.disabled = !undo.length; };
+
+// --- Dokunma -----------------------------------------------------------
+const ray = new T.Raycaster(), v2 = new T.Vector2();
+const setRay = (x, y) => { v2.set(x / vw * 2 - 1, 1 - y / vh * 2); ray.setFromCamera(v2, cam); return ray.ray; };
+function plane(x, y) { const { origin: o, direction: d } = setRay(x, y), k = -o.z / d.z; return [o.x + d.x * k, o.y + d.y * k]; }
+function hit(x, y) { // ışını adım adım yürüt, profile girdiği yeri bul
+  const { origin: o, direction: d } = setRay(x, y), at = k => { const X = o.x + d.x * k, Y = o.y + d.y * k, Z = o.z + d.z * k; return Y >= 0 && Y <= Ht && Math.hypot(X, Z) < radius(Y / Ht) ? [X, Y, Z] : null; };
+  const c = o.length(); for (let k = c - 2.5; k < c + 1.5; k += .02) if (at(k)) { let a = k - .02, b = k; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; at(m) ? b = m : a = m; } const p = at(b); return { a: Math.atan2(p[0], p[2]) - wheel.rotation.y, t: p[1] / Ht }; }
+  return null;
+}
+let g = null;
+function widen(t, dr) {
+  const s = .05 + finger * .22; for (let i = 0; i <= N; i++) R[i] = clamp(R[i] + dr * Math.exp(-(((i / N - t) / s) ** 2)), i < 6 ? .24 : RMIN, RMAX);
+  const lim = .055 * Ht; for (let i = 1; i <= N; i++) R[i] = clamp(R[i], R[i - 1] - lim, R[i - 1] + lim); dirty = true;
+}
+function stretch(f) { const h = clamp(Ht * f, HMIN, HMAX), k = (h / Ht) ** -.4; Ht = h; R = R.map((r, i) => clamp(r * k, i < 6 ? .24 : RMIN, RMAX)); dirty = true; }
+cv.addEventListener('pointerdown', e => {
+  if (g || !e.isPrimary) return;
+  const p = plane(e.clientX, e.clientY);
+  if (stage === 'shape') {
+    if (p[1] < -.3 || p[1] > Ht + .5 || Math.abs(p[0]) > RMAX + .5) return;
+    pushUndo(); g = { x: e.clientX, y: e.clientY, p, side: Math.sign(p[0]) || 1, mode: null };
+  } else if (stage === 'paint') { const h = hit(e.clientX, e.clientY); if (!h) return; pushUndo(); g = { x: e.clientX, y: e.clientY, last: null, base: undo.at(-1).c }; }
+  else if (stage === 'view') g = { x: e.clientX, y: e.clientY };
+  if (g) { g.id = e.pointerId; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; }
+});
+cv.addEventListener('pointermove', e => {
+  if (!g || e.pointerId !== g.id) return;
+  if (stage === 'view') wheel.rotation.y += (e.clientX - g.x) * .01;
+  if (stage === 'shape') {
+    const p = plane(e.clientX, e.clientY);
+    if (!g.mode) { const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y); if (Math.hypot(dx, dy) < 6) return; g.mode = dy > dx * 1.3 ? 'h' : 'w'; fresh = false; }
+    const dx = p[0] - g.p[0], dy = p[1] - g.p[1]; cursorT = clamp(p[1] / Ht, 0, 1);
+    if (g.mode === 'h') stretch(1 + dy / Ht * .8); else widen(cursorT, dx * g.side);
+    g.p = p;
+  }
+  g.x = e.clientX; g.y = e.clientY;
+});
+const end = e => { if (!g || e.pointerId !== g.id) return; if (stage === 'paint') paintNow(); g = null; cv.style.cursor = ''; hint(); draftSoon(); };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+cv.addEventListener('keydown', e => {
+  if (stage !== 'shape' && stage !== 'paint') return; const d = { ArrowUp: 1, ArrowDown: -1 }[e.key], w = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!d && !w && e.key !== 'Enter') return; e.preventDefault(); keyT = 90;
+  if (d && !(e.shiftKey && stage === 'shape')) cursorT = clamp(cursorT + d * .03, 0, 1);
+  else if (stage === 'shape' && e.key !== 'Enter') { if (!e.repeat) pushUndo(); d ? stretch(1 + d * .03) : widen(cursorT, w * .03); draftSoon(); }
+  else if (stage === 'paint' && e.key === 'Enter') { pushUndo(); if (tool === 'brush') { for (let i = 0; i < 200; i++) dab(i / 200 * TAU, cursorT); } else stampRing(cursorT); ptex.needsUpdate = true; draftSoon(); }
+});
+let keyT = 0;
+function paintNow() {
+  if (!g || !g.base) return; const h = hit(g.x, g.y);
+  if (tool === 'brush') {
+    if (!h) { g.last = null; return; }
+    if (g.last) { let da = h.a - g.last.a; da -= Math.round(da / TAU) * TAU; const dt = h.t - g.last.t, n = clamp(Math.ceil(Math.hypot(da * radius(h.t), dt * Ht) / .012), 1, 160); for (let i = 1; i <= n; i++) dab(g.last.a + da * i / n, g.last.t + dt * i / n); } else dab(h.a, h.t);
+    g.last = h;
+  } else if (h) { px.drawImage(g.base, 0, 0); stampRing(h.t); }
+  ptex.needsUpdate = true;
+}
+
+// --- Arayüz ------------------------------------------------------------
+let tt; const toast = s => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2300); };
+const press = (id, on) => `id="${id}" aria-pressed="${!!on}"`;
+function hint() {
+  const s = { shape: fresh ? 'Kili tut: yana çekersen genişler ya da daralır, yukarı çekersen uzar.' : '', paint: tool === 'brush' ? 'Vazonun üstünde parmağını sürükle, çark döndükçe boya dolanır.' : 'Vazoya dokun, sürükleyip yerini ayarla, bırak.', fire: '', view: '' }[stage];
+  $('hint').textContent = s; $('hint').hidden = !s || (stage === 'paint' && undo.length > 0);
+}
+function coins() { $('coins').textContent = prof.coins; }
+function panel() {
+  const P = $('panel'); $('order').hidden = !(stage === 'shape' && orderOn); ghost.visible = stage === 'shape' && orderOn; $('heat').hidden = stage !== 'fire'; P.hidden = stage === 'fire';
+  if (stage === 'shape') P.innerHTML = `<div class="wrap"><button ${press('free', !orderOn)}>Serbest</button><button ${press('ord', orderOn)}>Sipariş</button><span class="sp"></span><label for="finger">Parmak<input id="finger" type="range" min="0" max="1" step=".05" value="${finger}"></label></div>
+    <div class="wrap"><button id="undo">Geri al</button><button id="smooth">Düzelt</button><button id="reset">Baştan</button><span class="sp"></span><button id="fire" class="go">Fırına ver</button></div>`;
+  if (stage === 'paint') P.innerHTML = `<div class="row"><button ${press('t-brush', tool === 'brush')} data-t="brush">Fırça</button><button ${press('t-band', tool === 'band')} data-t="band">Bant</button>${Object.entries(MOTIFS).map(([k, m]) => `<button class="mo" ${press('t-' + k, tool === k)} data-t="${k}" aria-label="${m.n}${locked(k) ? ', ' + m.cost + ' altın' : ''}" title="${m.n}"><canvas width="84" height="84"></canvas>${locked(k) ? `<i>${m.cost}</i>` : ''}</button>`).join('')}</div>
+    <div class="row">${COLORS.map((c, i) => `<button class="sw" ${press('c' + i, c === color)} data-c="${c}" style="--c:${c}" aria-label="Renk ${i + 1}"></button>`).join('')}</div>
+    <div class="row"><label for="size">Boyut<input id="size" type="range" min="0" max="1" step=".05" value="${size}"></label><button id="fill">Hepsini boya</button><button ${press('spin', spin)}>Dönsün</button>${['Mat', 'Saten', 'Parlak'].map((n, i) => `<button ${press('g' + i, glaze === i)} data-g="${i}">${n}</button>`).join('')}</div>
+    <div class="wrap"><button id="undo">Geri al</button><button id="reset">Yeni kil</button><span class="sp"></span><button id="save" class="go">Rafa kaldır</button></div>`;
+  if (stage === 'view') { P.innerHTML = `<div class="wrap"><input id="nm" type="text" maxlength="24" aria-label="Vazonun adı"><span class="sp"></span><button id="del">Sil</button></div><div class="wrap"><button id="photo" hidden>Fotoğrafını indir</button><button id="again">Yeniden boya</button><span class="sp"></span><button id="new" class="go">Yeni vazo</button></div>`; $('nm').value = viewing.name; if (saver) $('photo').hidden = false; }
+  P.querySelectorAll('.mo').forEach(b => { const c = b.querySelector('canvas').getContext('2d'); c.translate(42, 42); c.scale(76, 76); c.fillStyle = c.strokeStyle = b.getAttribute('aria-pressed') === 'true' ? '#0d3b45' : '#f3fbfa'; if (locked(b.dataset.t)) c.globalAlpha = .5; MOTIFS[b.dataset.t].d(c); });
+  syncUndo(); hint(); layout();
+}
+const locked = k => MOTIFS[k]?.cost && !prof.open.includes(k);
+function repanel() { const f = document.activeElement?.id, s = [...$('panel').querySelectorAll('.row')].map(r => r.scrollLeft); panel(); $('panel').querySelectorAll('.row').forEach((r, i) => r.scrollLeft = s[i] || 0); if (f) $(f)?.focus({ preventScroll: true }); }
+function go(s) { stage = s; undo = []; g = null; material(); panel(); draftSoon(); }
+function material() {
+  const fired = stage !== 'shape' && !(stage === 'fire' && fireT < .5);
+  outM.roughness = !fired ? .42 : [.92, .45, .22][glaze]; outM.clearcoat = fired ? [0, .35, 1][glaze] : .25; outM.clearcoatRoughness = [.5, .35, .06][glaze]; outM.bumpScale = fired ? .12 : .55;
+  inM.color.set(fired ? 0xcf8c62 : 0x9a5c42); inM.roughness = fired ? .8 : .5;
+}
+function newClay() { viewing = null; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
+$('panel').addEventListener('input', e => { if (e.target.id === 'finger') finger = +e.target.value; if (e.target.id === 'size') size = +e.target.value; if (e.target.id === 'nm') { viewing.name = e.target.value || 'Vazo'; store('shelf', shelf); } });
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${MOTIFS[d.t].n} motifi ${c} altın. Sipariş yaparak kazan.`); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.ding(); toast(`${MOTIFS[d.t].n} motifi artık senin!`); } tool = d.t; return repanel(); }
+  if (d.c) { color = d.c; return repanel(); }
+  if (d.g) { glaze = +d.g; material(); draftSoon(); return repanel(); }
+  ({
+    free() { orderOn = false; repanel(); }, ord() { orderOn = true; buildGhost(); scored = -1; repanel(); },
+    undo: doUndo, smooth() { pushUndo(); for (let k = 0; k < 10; k++) R = R.map((r, i) => i && i < N ? (R[i - 1] + r * 2 + R[i + 1]) / 4 : r); dirty = true; draftSoon(); },
+    reset() { if (stage === 'paint') return sure(b, 'Emin misin?', newClay); pushUndo(); lump(); draftSoon(); },
+    fire: startFire, spin() { spin = !spin; repanel(); },
+    fill() { pushUndo(); px.fillStyle = color; px.fillRect(0, 0, TW, TH); ptex.needsUpdate = true; hint(); draftSoon(); },
+    save: savePot, 'new': newClay, photo, again() { viewing = null; go('paint'); },
+    del() { sure(b, 'Silinsin mi?', () => { shelf = shelf.filter(s => s !== viewing); store('shelf', shelf); newClay(); openShelf(); }); }
+  })[b.id]?.();
+});
+function sure(b, q, f) { if (b.dataset.sure) return f(); const o = b.textContent; b.dataset.sure = 1; b.textContent = q; setTimeout(() => { if (b.isConnected) { b.textContent = o; delete b.dataset.sure; } }, 2500); }
+
+function startFire() {
+  let msg = '';
+  if (orderOn) {
+    const s = score(), o = curOrder();
+    if (s < 60) return toast(`${o.who}: “Pek benzememiş.” En az 60 puan lazım, şu an ${s}.`);
+    const c = s >= 90 ? 30 : s >= 78 ? 20 : 10; prof.coins += c; prof.order++; orderOn = false; saveProf(); msg = `${o.who} bayıldı: ${s} puan, +${c} altın`;
+  }
+  fireT = 0; go('fire'); if (msg) { coins(); toast(msg); Sound.ding(); }
+}
+let draftTimer; // yarım kalan iş sayfa yenilenince de dursun
+function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { try { localStorage.removeItem('comlek.draft'); } catch {} return; } store('draft', { stage, ...pack() }); }, 500); }
+const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85) });
+function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); const im = new Image(); im.onload = () => { px.globalAlpha = 1; px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true; then(); }; im.src = o.paint; }
+function thumb() {
+  const w = 300, h = 360, c2 = new T.PerspectiveCamera(20, w / h, .1, 50), hide = [table, basin, props, ghost, ring, ...wheel.children.filter(c => c !== pot)], was = hide.map(o => o.visible);
+  hide.forEach(o => o.visible = false); if (dirty) build(); c2.position.set(0, 1.35 + 1.2, 9.2); c2.lookAt(0, 1.4, 0); rd.setPixelRatio(1); rd.setSize(w, h, false); rd.render(sc, c2);
+  const c = canvasOf(w, h); c.getContext('2d').drawImage(cv, 0, 0); hide.forEach((o, i) => o.visible = was[i]); layout();
+  const u = c.toDataURL('image/webp', .85); return u;
+}
+function savePot() {
+  const o = { id: Date.now(), name: `Vazo ${prof.count + 1}`, ...pack(), thumb: thumb() };
+  if (!store('shelf', [o, ...shelf])) return toast('Rafta yer kalmadı. Raftan bir vazoyu silip tekrar dene.');
+  shelf.unshift(o); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('Rafa kondu, +5 altın');
+}
+function openShelf() {
+  $('items').innerHTML = shelf.length ? shelf.map((s, i) => `<button data-i="${i}"><img alt=""><span></span></button>`).join('') : '<p>Raf şimdilik boş. İlk vazonu bitirip “Rafa kaldır”a bas.</p>';
+  $('items').querySelectorAll('button').forEach((b, i) => { b.querySelector('img').src = shelf[i].thumb; b.querySelector('span').textContent = shelf[i].name; });
+  $('shelf').hidden = false; $('closeShelf').focus();
+}
+const closeShelf = () => { $('shelf').hidden = true; $('shelfBtn').focus(); };
+$('shelfBtn').onclick = () => { if (stage !== 'fire') openShelf(); }; $('closeShelf').onclick = closeShelf;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('shelf').hidden) closeShelf(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.id !== 'nm') { e.preventDefault(); if (stage === 'shape' || stage === 'paint') doUndo(); } });
+$('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
+$('amb').onclick = () => setAmb((prof.amb + 1) % AMB.length);
+$('snd').onclick = () => { const on = Sound.toggle(); $('snd').textContent = on ? 'Ses açık' : 'Ses kapalı'; $('snd').setAttribute('aria-pressed', on); };
+
+// Fotoğraf: Claude içinde downloads yeteneği, normal sitede <a download>
+let saver = null;
+if (window.claude?.use) claude.use('downloads').then(d => { if (d) { saver = (data, filename) => d.save({ filename, data }); if ($('photo')) $('photo').hidden = false; } }).catch(() => {});
+else saver = (b, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+function photo() {
+  rd.render(sc, cam); const k = cv.width / vw, h = vh - $('panel').offsetHeight - 58, w = Math.min(vw, h), c = canvasOf(w * k, h * k), x = c.getContext('2d');
+  for (const s of [Back.canvas, cv]) x.drawImage(s, (vw - w) / 2 * k, 58 * k, w * k, h * k, 0, 0, w * k, h * k);
+  c.toBlob(async b => { try { await saver(b, 'vazo.png'); } catch { toast('Fotoğraf indirilmedi.'); } }, 'image/png');
+}
+
+// --- Döngü -------------------------------------------------------------
+let prev = performance.now(), vel = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  const want = { shape: 7.5, fire: .5, paint: spin ? (tool === 'brush' ? 1.7 : .7) : 0, view: g ? 0 : .6 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / 7.5);
+  if (stage === 'fire') {
+    const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
+    if (before < .5 && fireT >= .5) { clayTex(true); material(); }
+    outM.emissiveIntensity = inM.emissiveIntensity = heat * .85; fireL.intensity = heat * 28; key.intensity = AMB[prof.amb].k * (1 - heat * .75); $('bg').style.opacity = 1 - heat * .7;
+    $('heat').firstChild.textContent = Math.round(20 + heat * 1020) + ' °C'; spk.visible = true; spk.material.opacity = heat;
+    for (let i = 1; i < 180; i += 3) { spA[i] += dt * (.5 + i % 7 * .13); if (spA[i] > 3) spA[i] = 0; } spG.attributes.position.needsUpdate = true;
+    if (fireT >= 1) { outM.emissiveIntensity = inM.emissiveIntensity = fireL.intensity = 0; key.intensity = AMB[prof.amb].k; $('bg').style.opacity = 1; spk.visible = false; go('paint'); }
+  }
+  if (stage === 'paint' && g) paintNow();
+  if (dirty) { build(); if (orderOn && stage === 'shape') scored = -1; }
+  if (scored < 0 && orderOn) { scored = score(); const o = curOrder(); $('order').innerHTML = `<b>${o.who}</b>${o.what}<strong>${scored}</strong>100 üzerinden`; }
+  if (keyT > 0) keyT--; ring.visible = (stage === 'shape' && !!g) || (keyT > 0 && (stage === 'shape' || stage === 'paint')); if (ring.visible) { const r = radius(cursorT) + .015; ring.scale.set(r, r, 1); ring.position.y = cursorT * Ht; }
+  if (!calm || !(now / 40 % 20 | 0)) Back.anim(calm ? 1 : now / 1000);
+  rd.render(sc, cam);
+}
+addEventListener('resize', layout); document.fonts?.ready.then(layout);
+coins(); setAmb(prof.amb % AMB.length);
+const dr = load('draft', null);
+if (dr) { fresh = false; unpack(dr, () => go(dr.stage === 'paint' ? 'paint' : 'shape')); } else go('shape');
+requestAnimationFrame(frame);
+}
