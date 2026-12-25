@@ -7,7 +7,7 @@ const N = 80, SEG = 80, TW = 1024, TH = 512, RMIN = .12, RMAX = 1.15, HMIN = .5,
 // --- Kayıt -------------------------------------------------------------
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('comlek.' + k)) ?? d; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem('comlek.' + k, JSON.stringify(v)); return true; } catch { return false; } };
-const prof = Object.assign({ coins: 0, order: 0, open: [], amb: 0, count: 0 }, load('prof', {}));
+const prof = Object.assign({ coins: 0, order: 0, open: [], amb: 0, count: 0, snd: true }, load('prof', {}));
 let shelf = load('shelf', []);
 const saveProf = () => store('prof', prof);
 
@@ -131,17 +131,19 @@ for (let i = 0; i < 60; i++) { spA[i * 3] = (Math.random() - .5) * 3; spA[i * 3 
 spG.setAttribute('position', new T.BufferAttribute(spA, 3)); spk.visible = false; spk.frustumCulled = false; sc.add(spk);
 
 // --- Yerleşim ----------------------------------------------------------
+const TOP = 78;
 let vw = 1, vh = 1, ph = 0;
 function layout() {
-  vw = innerWidth; vh = innerHeight; const p = ph = $('panel').offsetHeight || ph, avail = Math.max(160, vh - p - 105);
+  vw = innerWidth; vh = innerHeight; const p = ph = $('panel').offsetHeight || ph, avail = Math.max(160, vh - p - TOP);
   rd.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); rd.setSize(vw, vh, false); cam.aspect = vw / vh;
   const tan = Math.tan(14 * Math.PI / 180), d = Math.max(3.75 * vh / avail, 3.35 * vh / vw) / (2 * tan), el = .17, mid = 1.02;
   cam.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, mid, 0);
-  cam.setViewOffset(vw, vh, 0, vh / 2 - (105 + avail / 2), vw, vh); cam.updateMatrixWorld();
+  cam.setViewOffset(vw, vh, 0, vh / 2 - (TOP + avail / 2), vw, vh); cam.updateMatrixWorld();
+  const q = new T.Vector3(radius(.55) * .55, Ht * .55, 0).project(cam); $('hand').style.left = (q.x + 1) / 2 * vw + 'px'; $('hand').style.top = (1 - q.y) / 2 * vh + 'px';
   Back.draw((1 - new T.Vector3(0, -.7, -2.1).project(cam).y) / 2 * vh);
 }
 function setAmb(i) {
-  prof.amb = i; saveProf(); const A = AMB[i]; Back.set(i); $('amb').textContent = A.name;
+  prof.amb = i; saveProf(); const A = AMB[i]; Back.set(i); $('amb').innerHTML = icon(['sun', 'rain', 'moon'][i]); label('amb', 'Ortam: ' + A.name);
   key.color.set(A.key); key.intensity = A.k; rim.color.set(A.fill); hemi.color.set(A.fill); hemi.intensity = A.f; envFor(A); Sound.mood(i); layout();
 }
 
@@ -230,27 +232,38 @@ function paintNow() {
 }
 
 // --- Arayüz ------------------------------------------------------------
-let tt; const toast = s => { $('toast').textContent = s; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2300); };
-const press = (id, on) => `id="${id}" aria-pressed="${!!on}"`;
-function hint() {
-  const s = { shape: fresh ? 'Kili tut: yana çekersen genişler ya da daralır, yukarı çekersen uzar.' : '', paint: tool === 'brush' ? 'Vazonun üstünde parmağını sürükle, çark döndükçe boya dolanır.' : 'Vazoya dokun, sürükleyip yerini ayarla, bırak.', fire: '', view: '' }[stage];
-  $('hint').textContent = s; $('hint').hidden = !s || (stage === 'paint' && undo.length > 0);
-}
-function coins() { $('coins').textContent = prof.coins; }
+let tt; const toast = (s, pay) => { $('toast').textContent = s; $('toast').className = pay ? 'on pay' : 'on'; clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 1900); };
+function label(id, s) { $(id).title = s; $(id).setAttribute('aria-label', s); }
+const btn = (id, ic, name, x = '') => `<button id="${id}" aria-label="${name}" title="${name}" ${x}>${ic}</button>`;
+const press = on => `aria-pressed="${!!on}"`, dot = v => icon('', `<circle cx="12" cy="12" r="${3 + v * 8}" fill="currentColor" stroke="none"/>`);
+const SIZES = [.1, .35, .75], FINGERS = [.12, .4, .9], GLAZE = ['Mat', 'Saten', 'Parlak'], next = (a, v) => a[(a.indexOf(v) + 1) % a.length];
+function hint() { $('hand').hidden = !(stage === 'shape' && fresh); }
+function coins() { $('coins').textContent = prof.coins; $('coins').setAttribute('aria-label', prof.coins + ' altın'); }
 function panel() {
-  const P = $('panel'); $('order').hidden = !(stage === 'shape' && orderOn); ghost.visible = stage === 'shape' && orderOn; $('heat').hidden = stage !== 'fire'; P.hidden = stage === 'fire';
-  if (stage === 'shape') P.innerHTML = `<div class="wrap"><button ${press('free', !orderOn)}>Serbest</button><button ${press('ord', orderOn)}>Sipariş</button><span class="sp"></span><label for="finger">Parmak<input id="finger" type="range" min="0" max="1" step=".05" value="${finger}"></label></div>
-    <div class="wrap"><button id="undo">Geri al</button><button id="smooth">Düzelt</button><button id="reset">Baştan</button><span class="sp"></span><button id="fire" class="go">Fırına ver</button></div>`;
-  if (stage === 'paint') P.innerHTML = `<div class="row"><button ${press('t-brush', tool === 'brush')} data-t="brush">Fırça</button><button ${press('t-band', tool === 'band')} data-t="band">Bant</button>${Object.entries(MOTIFS).map(([k, m]) => `<button class="mo" ${press('t-' + k, tool === k)} data-t="${k}" aria-label="${m.n}${locked(k) ? ', ' + m.cost + ' altın' : ''}" title="${m.n}"><canvas width="84" height="84"></canvas>${locked(k) ? `<i>${m.cost}</i>` : ''}</button>`).join('')}</div>
-    <div class="row">${COLORS.map((c, i) => `<button class="sw" ${press('c' + i, c === color)} data-c="${c}" style="--c:${c}" aria-label="Renk ${i + 1}"></button>`).join('')}</div>
-    <div class="row"><label for="size">Boyut<input id="size" type="range" min="0" max="1" step=".05" value="${size}"></label><button id="fill">Hepsini boya</button><button ${press('spin', spin)}>Dönsün</button>${['Mat', 'Saten', 'Parlak'].map((n, i) => `<button ${press('g' + i, glaze === i)} data-g="${i}">${n}</button>`).join('')}</div>
-    <div class="wrap"><button id="undo">Geri al</button><button id="reset">Yeni kil</button><span class="sp"></span><button id="save" class="go">Rafa kaldır</button></div>`;
-  if (stage === 'view') { P.innerHTML = `<div class="wrap"><input id="nm" type="text" maxlength="24" aria-label="Vazonun adı"><span class="sp"></span><button id="del">Sil</button></div><div class="wrap"><button id="photo" hidden>Fotoğrafını indir</button><button id="again">Yeniden boya</button><span class="sp"></span><button id="new" class="go">Yeni vazo</button></div>`; $('nm').value = viewing.name; if (saver) $('photo').hidden = false; }
-  P.querySelectorAll('.mo').forEach(b => { const c = b.querySelector('canvas').getContext('2d'); c.translate(42, 42); c.scale(76, 76); c.fillStyle = c.strokeStyle = b.getAttribute('aria-pressed') === 'true' ? '#0d3b45' : '#f3fbfa'; if (locked(b.dataset.t)) c.globalAlpha = .5; MOTIFS[b.dataset.t].d(c); });
+  const sh = stage === 'shape', pa = stage === 'paint';
+  $('order').hidden = !(sh && orderOn); ghost.visible = sh && orderOn; $('heat').hidden = stage !== 'fire'; $('panel').hidden = stage === 'fire'; $('rail').hidden = !(sh || pa);
+  const undoB = btn('undo', icon('undo'), 'Geri al');
+  if (sh) {
+    $('rail').innerHTML = undoB + btn('smooth', icon('smooth'), 'Yüzeyi düzelt') + btn('finger', dot(finger), 'Parmak genişliği');
+    $('panel').innerHTML = `<div class="act">${btn('ord', icon('order'), 'Sipariş', press(orderOn))}${btn('fire', icon('fire'), 'Fırına ver', 'class="go"')}${btn('reset', icon('reset'), 'Baştan başla')}</div>`;
+  }
+  if (pa) {
+    $('rail').innerHTML = undoB + btn('size', dot(size), 'Boyut') + btn('fill', icon('fill'), 'Hepsini boya') + btn('glaze', icon('g' + glaze), 'Sır: ' + GLAZE[glaze]) + btn('spin', icon(spin ? 'pause' : 'spin'), spin ? 'Çarkı durdur' : 'Çarkı döndür');
+    $('panel').innerHTML = `<div class="strip">${COLORS.map((c, i) => btn('c' + i, '', 'Renk ' + (i + 1), `class="sw" data-c="${c}" style="--c:${c}" ${press(c === color)}`)).join('')}</div>
+      <div class="strip">${btn('t-brush', icon('brush'), 'Fırça', 'data-t="brush" ' + press(tool === 'brush'))}${btn('t-band', icon('band'), 'Bant', 'data-t="band" ' + press(tool === 'band'))}${Object.entries(MOTIFS).map(([k, m]) => btn('t-' + k, '<canvas width="96" height="96"></canvas>' + (locked(k) ? `<em>${m.cost}</em>` : ''), m.n + (locked(k) ? `, ${m.cost} altın` : ''), `class="mo" data-t="${k}" ${press(tool === k)}`)).join('')}</div>
+      <div class="act"><span></span>${btn('save', icon('check'), 'Rafa kaldır', 'class="go"')}${btn('reset', icon('reset'), 'Yeni kil')}</div>`;
+  }
+  if (stage === 'view') { $('panel').innerHTML = `<input id="nm" type="text" maxlength="24" aria-label="Vazonun adı"><div class="act"><div>${btn('del', icon('trash'), 'Sil')}${btn('again', icon('brush'), 'Yeniden boya')}</div>${btn('new', icon('plus'), 'Yeni vazo', 'class="go"')}${btn('photo', icon('save'), 'Fotoğrafını indir', 'hidden')}</div>`; $('nm').value = viewing.name; $('photo').hidden = !saver; }
+  $('panel').querySelectorAll('.mo').forEach(b => { const c = b.querySelector('canvas').getContext('2d'); c.translate(48, 48); c.scale(86, 86); c.fillStyle = c.strokeStyle = b.getAttribute('aria-pressed') === 'true' ? '#0d3b45' : '#f6fbfa'; if (locked(b.dataset.t)) c.globalAlpha = .45; MOTIFS[b.dataset.t].d(c); });
   syncUndo(); hint(); layout();
 }
+function drawOrder() { // istenen siluet ve çevresinde puan halkası
+  const o = curOrder(), k = 15, pt = []; for (const s of [-1, 1]) for (let i = 0; i <= 20; i++) { const t = s < 0 ? i / 20 : 1 - i / 20; pt.push(`${(42 + s * curve(o.r, t) * k).toFixed(1)},${(42 + (o.h / 2 - t * o.h) * k).toFixed(1)}`); }
+  const c = 2 * Math.PI * 38, ok = scored >= 60; $('order').innerHTML = `<svg viewBox="0 0 84 84"><polygon points="${pt.join(' ')}" fill="${ok ? '#f0bb45' : '#e9a07c'}"/><g fill="none" stroke-width="5" transform="rotate(-90 42 42)"><circle cx="42" cy="42" r="38" stroke="#ffffff24"/><circle cx="42" cy="42" r="38" stroke="${ok ? '#f0bb45' : '#fff'}" stroke-linecap="round" stroke-dasharray="${c * scored / 100} ${c}" ${scored ? '' : 'opacity="0"'}/></g></svg>`;
+  $('order').setAttribute('aria-label', `${o.who}: ${o.what}. Benzerlik ${scored}, en az 60 gerekli`);
+}
 const locked = k => MOTIFS[k]?.cost && !prof.open.includes(k);
-function repanel() { const f = document.activeElement?.id, s = [...$('panel').querySelectorAll('.row')].map(r => r.scrollLeft); panel(); $('panel').querySelectorAll('.row').forEach((r, i) => r.scrollLeft = s[i] || 0); if (f) $(f)?.focus({ preventScroll: true }); }
+function repanel() { const f = document.activeElement?.id, s = [...$('panel').querySelectorAll('.strip')].map(r => r.scrollLeft); panel(); $('panel').querySelectorAll('.strip').forEach((r, i) => r.scrollLeft = s[i] || 0); if (f) $(f)?.focus({ preventScroll: true }); }
 function go(s) { stage = s; undo = []; g = null; material(); panel(); draftSoon(); }
 function material() {
   const fired = stage !== 'shape' && !(stage === 'fire' && fireT < .5);
@@ -258,32 +271,32 @@ function material() {
   inM.color.set(fired ? 0xcf8c62 : 0x9a5c42); inM.roughness = fired ? .8 : .5;
 }
 function newClay() { viewing = null; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
-$('panel').addEventListener('input', e => { if (e.target.id === 'finger') finger = +e.target.value; if (e.target.id === 'size') size = +e.target.value; if (e.target.id === 'nm') { viewing.name = e.target.value || 'Vazo'; store('shelf', shelf); } });
-$('panel').addEventListener('click', e => {
+$('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value || 'Vazo'; store('shelf', shelf); } });
+for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${MOTIFS[d.t].n} motifi ${c} altın. Sipariş yaparak kazan.`); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.ding(); toast(`${MOTIFS[d.t].n} motifi artık senin!`); } tool = d.t; return repanel(); }
+  if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.ding(); } tool = d.t; return repanel(); }
   if (d.c) { color = d.c; return repanel(); }
-  if (d.g) { glaze = +d.g; material(); draftSoon(); return repanel(); }
   ({
-    free() { orderOn = false; repanel(); }, ord() { orderOn = true; buildGhost(); scored = -1; repanel(); },
+    ord() { orderOn = !orderOn; buildGhost(); scored = -1; repanel(); },
+    finger() { finger = next(FINGERS, finger); repanel(); }, size() { size = next(SIZES, size); repanel(); }, glaze() { glaze = (glaze + 1) % 3; material(); draftSoon(); repanel(); },
     undo: doUndo, smooth() { pushUndo(); for (let k = 0; k < 10; k++) R = R.map((r, i) => i && i < N ? (R[i - 1] + r * 2 + R[i + 1]) / 4 : r); dirty = true; draftSoon(); },
-    reset() { if (stage === 'paint') return sure(b, 'Emin misin?', newClay); pushUndo(); lump(); draftSoon(); },
+    reset() { if (stage === 'paint') return sure(b, newClay); pushUndo(); lump(); draftSoon(); },
     fire: startFire, spin() { spin = !spin; repanel(); },
     fill() { pushUndo(); px.fillStyle = color; px.fillRect(0, 0, TW, TH); ptex.needsUpdate = true; hint(); draftSoon(); },
     save: savePot, 'new': newClay, photo, again() { viewing = null; go('paint'); },
-    del() { sure(b, 'Silinsin mi?', () => { shelf = shelf.filter(s => s !== viewing); store('shelf', shelf); newClay(); openShelf(); }); }
+    del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); store('shelf', shelf); newClay(); openShelf(); }); }
   })[b.id]?.();
 });
-function sure(b, q, f) { if (b.dataset.sure) return f(); const o = b.textContent; b.dataset.sure = 1; b.textContent = q; setTimeout(() => { if (b.isConnected) { b.textContent = o; delete b.dataset.sure; } }, 2500); }
+function sure(b, f) { if (b.dataset.sure) return f(); const o = b.innerHTML, l = b.title; b.dataset.sure = 1; b.innerHTML = icon('check'); label(b.id, 'Onayla: ' + l); setTimeout(() => { if (b.isConnected) { b.innerHTML = o; label(b.id, l); delete b.dataset.sure; } }, 2500); }
 
 function startFire() {
   let msg = '';
   if (orderOn) {
     const s = score(), o = curOrder();
-    if (s < 60) return toast(`${o.who}: “Pek benzememiş.” En az 60 puan lazım, şu an ${s}.`);
-    const c = s >= 90 ? 30 : s >= 78 ? 20 : 10; prof.coins += c; prof.order++; orderOn = false; saveProf(); msg = `${o.who} bayıldı: ${s} puan, +${c} altın`;
+    if (s < 60) { const el = $('order'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return toast(`Benzerlik %${s}, en az %60`); }
+    const c = s >= 90 ? 30 : s >= 78 ? 20 : 10; prof.coins += c; prof.order++; orderOn = false; saveProf(); msg = `+${c}`;
   }
-  fireT = 0; go('fire'); if (msg) { coins(); toast(msg); Sound.ding(); }
+  fireT = 0; go('fire'); if (msg) { coins(); toast(msg, 1); Sound.ding(); }
 }
 let draftTimer; // yarım kalan iş sayfa yenilenince de dursun
 function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { try { localStorage.removeItem('comlek.draft'); } catch {} return; } store('draft', { stage, ...pack() }); }, 500); }
@@ -297,11 +310,11 @@ function thumb() {
 }
 function savePot() {
   const o = { id: Date.now(), name: `Vazo ${prof.count + 1}`, ...pack(), thumb: thumb() };
-  if (!store('shelf', [o, ...shelf])) return toast('Rafta yer kalmadı. Raftan bir vazoyu silip tekrar dene.');
-  shelf.unshift(o); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('Rafa kondu, +5 altın');
+  if (!store('shelf', [o, ...shelf])) return toast('Raf dolu, önce bir vazo sil');
+  shelf.unshift(o); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('+5', 1);
 }
 function openShelf() {
-  $('items').innerHTML = shelf.length ? shelf.map((s, i) => `<button data-i="${i}"><img alt=""><span></span></button>`).join('') : '<p>Raf şimdilik boş. İlk vazonu bitirip “Rafa kaldır”a bas.</p>';
+  $('items').innerHTML = shelf.length ? shelf.map((s, i) => `<button data-i="${i}"><img alt=""><span></span></button>`).join('') : `<p role="img" aria-label="Raf boş">${icon('shelf')}</p>`;
   $('items').querySelectorAll('button').forEach((b, i) => { b.querySelector('img').src = shelf[i].thumb; b.querySelector('span').textContent = shelf[i].name; });
   $('shelf').hidden = false; $('closeShelf').focus();
 }
@@ -310,15 +323,19 @@ $('shelfBtn').onclick = () => { if (stage !== 'fire') openShelf(); }; $('closeSh
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('shelf').hidden) closeShelf(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.id !== 'nm') { e.preventDefault(); if (stage === 'shape' || stage === 'paint') doUndo(); } });
 $('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
 $('amb').onclick = () => setAmb((prof.amb + 1) % AMB.length);
-$('snd').onclick = () => { const on = Sound.toggle(); $('snd').textContent = on ? 'Ses açık' : 'Ses kapalı'; $('snd').setAttribute('aria-pressed', on); };
+const sndUI = () => { $('snd').innerHTML = icon(prof.snd ? 'on' : 'off'); label('snd', prof.snd ? 'Sesi kapat' : 'Sesi aç'); };
+let playing = false; const setSnd = on => { if (on !== playing) playing = Sound.toggle(); };
+$('snd').onclick = () => { prof.snd = !prof.snd; saveProf(); setSnd(prof.snd); sndUI(); };
+// Tarayıcı sesi ancak ilk dokunuştan sonra açtırır
+addEventListener('pointerup', e => { if (prof.snd && !e.target.closest?.('#snd')) setSnd(true); }, { once: true });
 
 // Fotoğraf: Claude içinde downloads yeteneği, normal sitede <a download>
 let saver = null;
 if (window.claude?.use) claude.use('downloads').then(d => { if (d) { saver = (data, filename) => d.save({ filename, data }); if ($('photo')) $('photo').hidden = false; } }).catch(() => {});
 else saver = (b, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 function photo() {
-  rd.render(sc, cam); const k = cv.width / vw, h = vh - $('panel').offsetHeight - 58, w = Math.min(vw, h), c = canvasOf(w * k, h * k), x = c.getContext('2d');
-  for (const s of [Back.canvas, cv]) x.drawImage(s, (vw - w) / 2 * k, 58 * k, w * k, h * k, 0, 0, w * k, h * k);
+  rd.render(sc, cam); const k = cv.width / vw, h = vh - $('panel').offsetHeight - 10, w = Math.min(vw, h), c = canvasOf(w * k, h * k), x = c.getContext('2d');
+  for (const s of [Back.canvas, cv]) x.drawImage(s, (vw - w) / 2 * k, 10 * k, w * k, h * k, 0, 0, w * k, h * k);
   c.toBlob(async b => { try { await saver(b, 'vazo.png'); } catch { toast('Fotoğraf indirilmedi.'); } }, 'image/png');
 }
 
@@ -331,20 +348,20 @@ function frame(now) {
     const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
     if (before < .5 && fireT >= .5) { clayTex(true); material(); }
     outM.emissiveIntensity = inM.emissiveIntensity = heat * .85; fireL.intensity = heat * 28; key.intensity = AMB[prof.amb].k * (1 - heat * .75); $('bg').style.opacity = 1 - heat * .7;
-    $('heat').firstChild.textContent = Math.round(20 + heat * 1020) + ' °C'; spk.visible = true; spk.material.opacity = heat;
+    $('heat').textContent = Math.round(20 + heat * 1020) + '°'; spk.visible = true; spk.material.opacity = heat;
     for (let i = 1; i < 180; i += 3) { spA[i] += dt * (.5 + i % 7 * .13); if (spA[i] > 3) spA[i] = 0; } spG.attributes.position.needsUpdate = true;
     if (fireT >= 1) { outM.emissiveIntensity = inM.emissiveIntensity = fireL.intensity = 0; key.intensity = AMB[prof.amb].k; $('bg').style.opacity = 1; spk.visible = false; go('paint'); }
   }
   if (stage === 'paint' && g) paintNow();
   if (dirty) { build(); if (orderOn && stage === 'shape') scored = -1; }
-  if (scored < 0 && orderOn) { scored = score(); const o = curOrder(); $('order').innerHTML = `<b>${o.who}</b>${o.what}<strong>${scored}</strong>100 üzerinden`; }
+  if (scored < 0 && orderOn) { scored = score(); drawOrder(); }
   if (keyT > 0) keyT--; ring.visible = (stage === 'shape' && !!g) || (keyT > 0 && (stage === 'shape' || stage === 'paint')); if (ring.visible) { const r = radius(cursorT) + .015; ring.scale.set(r, r, 1); ring.position.y = cursorT * Ht; }
   if (!calm || !(now / 40 % 20 | 0)) Back.anim(calm ? 1 : now / 1000);
   rd.render(sc, cam);
 }
 addEventListener('resize', layout); document.fonts?.ready.then(layout);
-coins(); setAmb(prof.amb % AMB.length);
+coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').innerHTML = icon('x'); $('hand').innerHTML = icon('hand'); setAmb(prof.amb % AMB.length);
 const dr = load('draft', null);
 if (dr) { fresh = false; unpack(dr, () => go(dr.stage === 'paint' ? 'paint' : 'shape')); } else go('shape');
-requestAnimationFrame(frame);
+requestAnimationFrame(t => { frame(t); Splash.ready(); });
 }

@@ -1,29 +1,27 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
-<title>Çömlek atölyesi</title>
-<meta name="claude:search" content="Çömlekçi çarkı oyunu (pottery wheel game). Dönen kile dokunup sürükleyerek vazo yapılır, fırınlanır, fırça ve motiflerle boyanır, rafa kaydedilir. Müşteri siparişleri, puan ve altın var. Kapadokya manzaralı, üç ambiyanslı 3B atölye. Clay, ceramic, vase maker, relaxing 3D game.">
+<title>EmuKil</title>
+<meta name="claude:search" content="EmuKil, çömlekçi çarkı oyunu (pottery wheel game). Dönen kile dokunup sürükleyerek vazo yapılır, fırınlanır, fırça ve motiflerle boyanır, rafa kaydedilir. İkonlu sade arayüz, animasyonlu logo açılışı, siparişler ve altın. Kapadokya manzaralı, üç ambiyanslı 3B çömlek atölyesi. Clay, ceramic, vase maker, relaxing 3D game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;800&display=swap">
-<link rel="stylesheet" href="style.css"></head>
+<meta name="theme-color" content="#0d3b45">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&display=swap"></head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
-<canvas id="gl" tabindex="0" aria-label="Çark. Ok tuşları: yukarı ve aşağı yer seçer, sağ genişletir, sol daraltır. Shift ile yukarı ve aşağı boyu değiştirir."></canvas>
-<header>
-  <h1>Çömlek atölyesi</h1>
-  <span id="coins" aria-label="Altın">0</span>
-  <button id="amb">Şafak</button>
-  <button id="snd" aria-pressed="false">Ses kapalı</button>
-  <button id="shelfBtn">Raf</button>
-</header>
-<p id="hint" role="status"></p>
-<div id="order" hidden></div>
-<div id="heat" hidden><b>20 °C</b><span>Fırında pişiyor</span></div>
-<section id="panel" aria-label="Araçlar"></section>
-<div id="shelf" role="dialog" aria-modal="true" aria-label="Rafım" hidden><div class="in">
-  <div class="top"><h2>Rafım</h2><button id="closeShelf">Kapat</button></div>
-  <div id="items"></div></div></div>
+<canvas id="gl" tabindex="0" aria-label="Çark. Kili yana sürükleyince genişler ya da daralır, yukarı sürükleyince uzar. Klavyede yukarı ve aşağı ok yer seçer, sağ genişletir, sol daraltır, Shift ile yukarı ve aşağı boyu değiştirir."></canvas>
+<header><span id="coins" role="img">0</span><i></i><button id="amb"></button><button id="snd"></button><button id="shelfBtn" aria-label="Raf" title="Raf"></button></header>
+<div id="hand" aria-hidden="true" hidden></div>
+<div id="order" role="img" hidden></div>
+<div id="heat" hidden>20°</div>
+<div id="rail" role="group" aria-label="Araçlar"></div>
+<section id="panel" aria-label="Boya ve adımlar"></section>
+<div id="shelf" role="dialog" aria-modal="true" aria-label="Raf" hidden><div class="in">
+  <button id="closeShelf" aria-label="Kapat" title="Kapat"></button><div id="items"></div></div></div>
 <div id="toast" role="status"></div>
+<div id="splash" role="img" aria-label="EmuKil"><canvas></canvas><div class="logo"><div class="mark"><img class="emu" src="img/emu.webp" alt=""><img class="arc" src="img/arc.webp" alt=""><p><i></i><b>K</b><b>İ</b><b>L</b><i></i></p></div><div class="bar"><span></span></div></div></div>
+<script src="js/splash.js"></script>
 <script src="lib/three.min.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/game.js"></script>
