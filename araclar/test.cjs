@@ -1,6 +1,6 @@
-// Bütün düğmeleri tıklayıp etkisini ölçer (playwright gerekir): node araclar/test.cjs sekil|boya|raf|kamera <port> [klasör]
+// Bütün düğmeleri tıklayıp etkisini ölçer (playwright gerekir): node araclar/test.cjs sekil|boya|raf|kamera|ic <port> [klasör]
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');const part=process.argv[2],port=+process.argv[3],D=process.argv[4]||path.join(__dirname,'..');
-const T=require('os').tmpdir()+'/';const M={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2'};
+const T=require('os').tmpdir()+'/';const M={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.mp3':'audio/mpeg'};
 (async()=>{const s=http.createServer((q,r)=>{const f=path.join(D,q.url==='/'?'index.html':q.url);try{const b=fs.readFileSync(f);r.setHeader('content-type',M[path.extname(f)]||'text/plain');r.end(b)}catch{console.log('404',q.url);r.statusCode=404;r.end()}}).listen(port);
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const cx=await b.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,acceptDownloads:true}),p=await cx.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>console.log(part,'SAYFA HATASI',e.message));p.on('request',q=>{if(!/localhost|^data|^blob/.test(q.url()))console.log('DIŞ İSTEK',q.url())});
 let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log(part,c?'✓':'✗ HATA',n,x)};
@@ -40,4 +40,13 @@ if(part==='kamera'){await seed({stage:'paint',R,Ht:1.9,glaze:1,paint:null},{coin
  await p.click('#cam');await p.waitForTimeout(4000);ok('göz düğmesi başa döndürüyor',await bg()==='',await bg());
  for(const n of ['yakın','içeri']){await p.click('#cam');await p.waitForTimeout(4000);await p.screenshot({path:T+'k_'+n+'.png'})}await drag(190,470,205,490);ok('yukarıdan boyanıyor',await un());
  await p.click('#cam');await p.waitForTimeout(4000);await drag(60,150,60,260);await p.waitForTimeout(2000);ok('boş yerden tek parmakla bakış',await bg()!=='')}
+if(part==='ic'){await seed({stage:'paint',R:R.map((r,i)=>r+i*.0035),Ht:1.5,glaze:1,paint:null},{coins:0,order:0,open:['balik'],count:0,amb:0,snd:true});await go();
+ const lv=()=>p.evaluate(()=>Sound.levels()),d0=await draft();ok('başta iç boya yok',d0.ins===null);await p.click('#c0');await p.waitForTimeout(1500);const l0=await lv();ok('13 ses yüklendi',l0.hazir===13,JSON.stringify(l0));
+ await p.click('#cam');await p.click('#cam');await p.waitForTimeout(4000);await p.click('#spin');await p.waitForTimeout(2500);await p.screenshot({path:T+'i0.png'});
+ await drag(170,440,225,455);const d1=await draft();ok('fırça içi boyuyor, dışa bulaşmıyor',!!d1.ins&&d1.paint===d0.paint);await p.screenshot({path:T+'i1.png'});
+ await p.click('#c3');await p.click('#t-band');await drag(196,400,197,402);await p.click('#c5');await p.click('#t-balik');await drag(196,375,197,376);const d2=await draft();ok('bant ve motif içte',d2.ins!==d1.ins&&d2.paint===d0.paint);await p.screenshot({path:T+'i2.png'});
+ await p.click('#undo');const d3=await draft();ok('geri al içte',d3.ins!==d2.ins);await p.click('#c1');await p.click('#fill');const d4=await draft();ok('hepsini boya: içeri bakarken içi',d4.ins!==d3.ins&&d4.paint===d0.paint);await p.click('#undo');
+ await p.click('#cam');await p.waitForTimeout(3000);await p.click('#fill');const d5=await draft();ok('önden bakarken dışı',d5.paint!==d0.paint&&d5.ins===d3.ins);await p.screenshot({path:T+'i3.png'});
+ await p.click('#t-brush');await p.mouse.move(150,470);await p.mouse.down();let l1=0;for(let i=0;i<12;i++){await p.mouse.move(130+i*12,470);await p.waitForTimeout(120);l1=Math.max(l1,(await lv()).firca||0)}ok('fırça sesi harekette açılıyor',l1>.1,l1);await p.mouse.up();await p.waitForTimeout(2500);ok('durunca susuyor',(await lv()).firca===0);
+ await p.click('#save');await p.waitForSelector('#nm');await p.waitForTimeout(500);await go();await p.click('#shelfBtn');await p.click('#items button');await p.waitForSelector('#again');await p.click('#again');await p.waitForTimeout(500);const d6=await draft();ok('raftan dönünce iç boya duruyor',!!d6.ins);await p.click('#cam');await p.click('#cam');await p.waitForTimeout(4000);await p.screenshot({path:T+'i4.png'})}
 console.log(part,bad?bad+' HATA':'HEPSİ GEÇTİ');await b.close();s.close()})().catch(e=>{console.log(part,'ÇÖKTÜ',e.message.slice(0,300));process.exit(1)})

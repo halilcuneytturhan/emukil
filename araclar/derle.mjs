@@ -9,5 +9,5 @@ const lib = js.filter(f => f.startsWith('lib/')).map(f => oku(f, 'utf8')).join('
 yaz('www/oyun.js', yerel + lib + '\n' + oyun);
 yaz('www/style.css', (await transform(oku('style.css', 'utf8'), { loader: 'css', minify: true, target: 'safari15' })).code);
 yaz('www/index.html', html.replace(/<script src=.+?<\/script>\n?/g, '').replace(/<meta name="claude:search".+?>\n/, '').replace('</body>', '<script src="oyun.js"></script>\n</body>'));
-for (const d of ['img', 'font']) cpSync(d, 'www/' + d, { recursive: true });
+for (const d of ['img', 'font', 'ses']) cpSync(d, 'www/' + d, { recursive: true });
 cpSync('lib/three.LICENSE.txt', 'www/three.LICENSE.txt');

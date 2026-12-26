@@ -84,15 +84,20 @@ sc.add(basin, wheel, props);
 // --- Vazo --------------------------------------------------------------
 const pc = canvasOf(TW, TH), px = pc.getContext('2d', { willReadFrequently: true }), ptex = new T.CanvasTexture(pc);
 ptex.colorSpace = T.SRGBColorSpace; ptex.wrapS = T.RepeatWrapping; ptex.anisotropy = 8;
+// İç yüzün boyası ayrı bir dokudadır: alt kenarı ağız, üst kenarı dibin ortası
+const ic = canvasOf(TW, TH), ix = ic.getContext('2d', { willReadFrequently: true }), itex = new T.CanvasTexture(ic);
+itex.colorSpace = T.SRGBColorSpace; itex.wrapS = T.RepeatWrapping; itex.anisotropy = 8;
+const FACE = [{ cv: pc, x: px, tex: ptex }, { cv: ic, x: ix, tex: itex }]; let inner = false; // inner: içi boyandı mı
 const clayImg = {}; for (const n of ['wet', 'fired']) jobs.push(loadImg(`img/${n}.webp`).then(i => clayImg[n] = i).catch(() => {}));
 function clayTex(fired) {
-  const im = clayImg[fired ? 'fired' : 'wet']; px.globalAlpha = 1; px.fillStyle = fired ? '#d08a5f' : '#8a5a42'; px.fillRect(0, 0, TW, TH); if (im) px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true;
+  const im = clayImg[fired ? 'fired' : 'wet']; inner = false;
+  for (const { x, tex } of FACE) { x.globalAlpha = 1; x.fillStyle = fired ? '#d08a5f' : '#8a5a42'; x.fillRect(0, 0, TW, TH); if (im) x.drawImage(im, 0, 0, TW, TH); tex.needsUpdate = true; }
 }
 const wetN = tex('clay_n'), dryN = tex('dry_n'), wetM = tex('clay_m'), dryM = tex('dry_m');
 // roughnessMap: G pürüz, R yüzeydeki koyulaşma; boya da yivlerde koyulaşır
 const grain = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float kr = texture2D(roughnessMap, vRoughnessMapUv).r; diffuseColor.rgb *= clamp(1.0 + (kr - .86) * 2.6, .45, 1.2);'); }; return m; };
 const outM = grain(new T.MeshPhysicalMaterial({ map: ptex, normalMap: wetN, roughnessMap: wetM, clearcoatNormalMap: wetN, emissive: 0xff3c08, emissiveIntensity: 0 }));
-const inM = grain(new T.MeshStandardMaterial({ normalMap: wetN, roughnessMap: wetM, side: 2, emissive: 0xff3c08, emissiveIntensity: 0 }));
+const inM = grain(new T.MeshStandardMaterial({ map: itex, normalMap: wetN, roughnessMap: wetM, side: 2, emissive: 0xff3c08, emissiveIntensity: 0 }));
 function grid(rows) {
   const g = new T.BufferGeometry(), n = (rows + 1) * (SEG + 1), idx = [];
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3));
@@ -101,7 +106,7 @@ function grid(rows) {
   for (let i = 0; i < rows; i++) for (let j = 0; j < SEG; j++) { const a = i * (SEG + 1) + j, b = a + SEG + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
-const IN = 30, outG = grid(N), inG = grid(IN), pot = new T.Group();
+const IN = 40, WALL = 30, FLOOR = .07, outG = grid(N), inG = grid(IN), pot = new T.Group();
 for (const [g, m] of [[outG, outM], [inG, inM]]) { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; pot.add(o); }
 wheel.add(pot);
 const sin = [], cos = []; for (let j = 0; j <= SEG; j++) { sin.push(Math.sin(j / SEG * TAU)); cos.push(Math.cos(j / SEG * TAU)); }
@@ -115,11 +120,12 @@ function fillGrid(g, prof2) {
   g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
 }
 const radius = t => { const p = clamp(t, 0, 1) * N, i = Math.min(N - 1, p | 0); return mix(R[i], R[i + 1], p - i); };
+let inP = []; const cavity = t => Math.max(.04, radius(t) - .09); // iç boşluğun yarıçapı
 function build() {
   fillGrid(outG, R.map((r, i) => [r, i / N * Ht]));
   const e = R[N], th = Math.min(.09, e * .5), p = [[e, Ht], [e - th * .12, Ht + .025], [e - th * .5, Ht + .037], [e - th * .88, Ht + .025], [e - th, Ht]];
-  for (let i = 5; i < IN; i++) { const t = 1 - (i - 4) / (IN - 5) * .93; p.push([Math.max(.04, radius(t) - .09), t * Ht]); }
-  p.push([0, .07 * Ht]); fillGrid(inG, p); potAO.scale.setScalar(R[0] * 1.42); dirty = false; rd.shadowMap.needsUpdate = true;
+  for (let i = 5; i <= WALL; i++) { const t = 1 - (i - 4) / (WALL - 4) * (1 - FLOOR); p.push([cavity(t), t * Ht]); }
+  for (let i = WALL + 1; i <= IN; i++) p.push([p[WALL][0] * (IN - i) / (IN - WALL), FLOOR * Ht]); inP = p; fillGrid(inG, p); potAO.scale.setScalar(R[0] * 1.42); dirty = false; rd.shadowMap.needsUpdate = true;
 }
 // temas halkası ve sipariş çizgisi
 const ring = new T.Mesh(new T.TorusGeometry(1, .012, 8, 72), new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: .85 })); ring.rotation.x = Math.PI / 2; ring.visible = false; sc.add(ring);
@@ -194,26 +200,32 @@ const MOTIFS = {
   balik: { n: 'Balık', cost: 70, d: c => { c.beginPath(); c.moveTo(.45, 0); c.quadraticCurveTo(.1, -.36, -.22, 0); c.lineTo(-.46, -.22); c.lineTo(-.4, 0); c.lineTo(-.46, .22); c.lineTo(-.22, 0); c.quadraticCurveTo(.1, .36, .45, 0); c.fill(); c.fillStyle = '#f7f4ea'; c.beginPath(); c.arc(.24, -.05, .045, 0, 7); c.fill(); } }
 };
 // Yüzeyde bir birimin dokuda kaç piksel ettiği; böylece çizimler yamulmaz
-function scaleAt(t) { const e = .02, s = (radius(t + e) - radius(t - e)) / (2 * e * Ht); return [TW / (TAU * Math.max(.1, radius(t))), TH / (Ht * Math.hypot(1, s))]; }
-function dab(a, t) { const [sx, sy] = scaleAt(t), r = .02 + size * .16, x = ((a / TAU) % 1 + 1) % 1 * TW, y = (1 - t) * TH; px.fillStyle = color; for (const o of [-TW, 0, TW]) { px.beginPath(); px.ellipse(x + o, y, r * sx, r * sy, 0, 0, 7); px.fill(); } }
-function stampRing(t) {
-  const [, sy] = scaleAt(t), y = (1 - t) * TH;
+const inAt = v => { const p = clamp(v, 0, 1) * IN, i = Math.min(IN - 1, p | 0); return [0, 1].map(k => mix(inP[i][k], inP[i + 1][k], p - i)); };
+const radAt = (t, f) => f ? Math.max(.06, inAt(t)[0]) : radius(t);
+function scaleAt(t, f) { if (f) { const e = .025, a = inAt(t - e), b = inAt(t + e), w = clamp(t + e, 0, 1) - clamp(t - e, 0, 1); return [TW / (TAU * radAt(t, 1)), TH * w / Math.max(.01, Math.hypot(a[0] - b[0], a[1] - b[1]))]; } const e = .02, s = (radius(t + e) - radius(t - e)) / (2 * e * Ht); return [TW / (TAU * Math.max(.1, radius(t))), TH / (Ht * Math.hypot(1, s))]; }
+function dab(a, t, f = 0) { const px = FACE[f].x, [sx, sy] = scaleAt(t, f), r = .02 + size * .16, x = ((a / TAU) % 1 + 1) % 1 * TW, y = (1 - t) * TH; px.fillStyle = color; for (const o of [-TW, 0, TW]) { px.beginPath(); px.ellipse(x + o, y, r * sx, r * sy, 0, 0, 7); px.fill(); } }
+function stampRing(t, f = 0) {
+  const px = FACE[f].x, [, sy] = scaleAt(t, f), y = (1 - t) * TH;
   if (tool === 'band') { px.fillStyle = color; const h = (.03 + size * .4) * sy; px.fillRect(0, y - h / 2, TW, h); return; }
-  const m = MOTIFS[tool], s = .16 + size * .5, n = Math.max(3, Math.round(TAU * radius(t) / (s * (m.w ? 1 : 1.12)))), cw = TW / n;
-  for (let i = 0; i < n; i++) { px.save(); px.translate((i + .5) * cw, y); px.scale(cw / (m.w ? 1 : 1.12), s * sy); px.fillStyle = px.strokeStyle = color; m.d(px); px.restore(); }
+  const m = MOTIFS[tool], s = .16 + size * .5, n = Math.max(3, Math.round(TAU * radAt(t, f) / (s * (m.w ? 1 : 1.12)))), cw = TW / n;
+  for (let i = 0; i < n; i++) { px.save(); px.translate((i + .5) * cw, y); px.scale((f ? -1 : 1) * cw / (m.w ? 1 : 1.12), (f ? -1 : 1) * s * sy); px.fillStyle = px.strokeStyle = color; m.d(px); px.restore(); }
 }
-const snap = () => { const c = canvasOf(TW, TH); c.getContext('2d').drawImage(pc, 0, 0); return c; };
-function pushUndo() { undo.push(stage === 'shape' ? { R: R.slice(), Ht } : { c: snap() }); if (undo.length > 10) undo.shift(); syncUndo(); }
-function doUndo() { const u = undo.pop(); if (!u) return; if (u.c) { px.drawImage(u.c, 0, 0); ptex.needsUpdate = true; } else { R = u.R; Ht = u.Ht; dirty = true; } syncUndo(); draftSoon(); }
+const snap = f => { const c = canvasOf(TW, TH); c.getContext('2d').drawImage(FACE[f].cv, 0, 0); return c; };
+function pushUndo(f = 0) { undo.push(stage === 'shape' ? { R: R.slice(), Ht } : { c: snap(f), f, inner }); if (f) inner = true; if (undo.length > 10) undo.shift(); syncUndo(); }
+function doUndo() { const u = undo.pop(); if (!u) return; if (u.c) { const { x, tex } = FACE[u.f]; x.drawImage(u.c, 0, 0); tex.needsUpdate = true; inner = u.inner; } else { R = u.R; Ht = u.Ht; dirty = true; } syncUndo(); draftSoon(); }
 const syncUndo = () => { const b = $('undo'); if (b) b.disabled = !undo.length; };
 
 // --- Dokunma -----------------------------------------------------------
 const ray = new T.Raycaster(), v2 = new T.Vector2();
 const setRay = (x, y) => { v2.set(x / vw * 2 - 1, 1 - y / vh * 2); ray.setFromCamera(v2, cam); return ray.ray; };
 function plane(x, y) { const { origin: o, direction: d } = setRay(x, y), k = -o.z / d.z; return [o.x + d.x * k, o.y + d.y * k]; }
-function hit(x, y) { // ışını adım adım yürüt, profile girdiği yeri bul
-  const { origin: o, direction: d } = setRay(x, y), at = k => { const X = o.x + d.x * k, Y = o.y + d.y * k, Z = o.z + d.z * k; return Y >= 0 && Y <= Ht && Math.hypot(X, Z) < radius(Y / Ht) ? [X, Y, Z] : null; };
-  const c = o.length(); for (let k = c - 2.5; k < c + 1.5; k += .02) if (at(k)) { let a = k - .02, b = k; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; at(m) ? b = m : a = m; } const p = at(b); if (Math.hypot(p[0], p[2]) < radius(p[1] / Ht) - .03) return null; return { a: Math.atan2(p[0], p[2]) - wheel.rotation.y, t: p[1] / Ht }; }
+function hit(x, y) { // ışını adım adım yürüt: kilin içine girdiği ilk nokta dış yüz (f 0) ya da iç yüz (f 1)
+  const { origin: o, direction: d } = setRay(x, y), at = k => { const X = o.x + d.x * k, Y = o.y + d.y * k, Z = o.z + d.z * k, r = Math.hypot(X, Z), t = Y / Ht; return t >= 0 && t <= 1 && r < radius(t) && (t < FLOOR || r > cavity(t)) ? [X, Z, r, t] : null; };
+  const c = o.length(); for (let k = c - 3; k < c + 3; k += .02) if (at(k)) {
+    let a = k - .02, b = k; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; at(m) ? b = m : a = m; }
+    const [X, Z, r, t] = at(b), h = { a: Math.atan2(X, Z) - wheel.rotation.y, t, f: 0 }; if (r > radius(t) - .02) return h;
+    h.f = 1; h.t = (t > .985 ? 4 * clamp((R[N] - r) / (R[N] - cavity(1)), 0, 1) : r < cavity(FLOOR) - .02 && t < FLOOR + .02 ? WALL + (1 - r / cavity(FLOOR)) * (IN - WALL) : 4 + (1 - t) / (1 - FLOOR) * (WALL - 4)) / IN; return h;
+  }
   return null;
 }
 let g = null;
@@ -240,7 +252,7 @@ cv.addEventListener('pointerdown', e => {
   if (stage === 'shape') {
     const near = p[1] > -.15 && p[1] < Ht + .25 && Math.abs(p[0]) < radius(p[1] / Ht) + .3;
     if (!near) orbit(); else pushUndo(), g = { x: e.clientX, y: e.clientY, p, side: Math.sign(p[0]) || 1, mode: null };
-  } else if (stage === 'paint') { const h = hit(e.clientX, e.clientY); if (!h) orbit(); else pushUndo(), g = { x: e.clientX, y: e.clientY, last: null, base: undo.at(-1).c }; }
+  } else if (stage === 'paint') { const h = hit(e.clientX, e.clientY); if (!h) orbit(); else pushUndo(h.f), g = { x: e.clientX, y: e.clientY, last: null, f: h.f, base: undo.at(-1).c }; }
   else if (stage === 'view') orbit();
   if (g) { g.id = e.pointerId; g.t0 = performance.now(); g.x0 = g.x; g.y0 = g.y; cv.style.cursor = 'grabbing'; }
 });
@@ -272,13 +284,13 @@ cv.addEventListener('keydown', e => {
 });
 let keyT = 0;
 function paintNow() {
-  if (!g || !g.base) return; const h = hit(g.x, g.y);
+  if (!g || !g.base) return; let h = hit(g.x, g.y); const { x, tex } = FACE[g.f]; if (h && h.f !== g.f) h = null; // çizgi başladığı yüzde kalır
   if (tool === 'brush') {
     if (!h) { g.last = null; return; }
-    if (g.last) { let da = h.a - g.last.a; da -= Math.round(da / TAU) * TAU; const dt = h.t - g.last.t, n = clamp(Math.ceil(Math.hypot(da * radius(h.t), dt * Ht) / .012), 1, 160); for (let i = 1; i <= n; i++) dab(g.last.a + da * i / n, g.last.t + dt * i / n); } else dab(h.a, h.t);
+    if (g.last) { let da = h.a - g.last.a; da -= Math.round(da / TAU) * TAU; const dt = h.t - g.last.t, n = clamp(Math.ceil(Math.hypot(da * radAt(h.t, h.f), dt * (h.f ? Ht + 1 : Ht)) / .012), 1, 160); for (let i = 1; i <= n; i++) dab(g.last.a + da * i / n, g.last.t + dt * i / n, h.f); } else dab(h.a, h.t, h.f);
     g.last = h;
-  } else if (h) { if (g.t === h.t) return; g.t = h.t; px.drawImage(g.base, 0, 0); stampRing(h.t); }
-  ptex.needsUpdate = true;
+  } else if (h) { if (g.t === h.t) return; g.t = h.t; x.drawImage(g.base, 0, 0); stampRing(h.t, h.f); }
+  tex.needsUpdate = true;
 }
 
 // --- Arayüz ------------------------------------------------------------
@@ -320,7 +332,7 @@ function material() {
   const n = fired ? dryN : wetN, k = fired ? [.75, .5, .4][glaze] : .85;
   outM.normalMap = outM.clearcoatNormalMap = inM.normalMap = n; outM.roughnessMap = inM.roughnessMap = fired ? dryM : wetM; outM.normalScale.setScalar(k); outM.clearcoatNormalScale.setScalar(fired ? .16 : .8); inM.normalScale.setScalar(.8);
   outM.roughness = fired ? [1.2, .8, .6][glaze] : .72; outM.clearcoat = fired ? [.001, .35, 1][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07][glaze] : .3; outM.needsUpdate = true;
-  inM.color.set(fired ? 0xc98258 : 0x7d4e39); inM.roughness = fired ? 1.15 : .75;
+  inM.roughness = fired ? [1.15, .75, .42][glaze] : .75;
 }
 // editing: raftan alınıp yeniden boyanan vazo; held: raftan vazo bakılırken bekleyen yarım iş
 let editing = null, held = false;
@@ -328,8 +340,8 @@ function resume() { const d = held && load('draft', null); held = false; if (!d)
 function newClay() { viewing = editing = null; held = false; look(1, EL0); lump(); clayTex(false); fresh = !prof.count; go('shape'); }
 $('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value.trim() || 'Vazo'; clearTimeout(shelfTimer); shelfTimer = setTimeout(saveShelf, 600); } });
 for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.ding(); } tool = d.t; return repanel(); }
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (b.id !== 'save' && b.id !== 'fire') Sound.play('dokun');
+  if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.play('para'); } tool = d.t; return repanel(); }
   if (d.c) { color = d.c; return repanel(); }
   ({
     cam() { const i = VIEWS.findIndex(v => Math.abs(v[0] - view.tz) + Math.abs(v[1] - view.te) < .05); look(...VIEWS[(i + 1) % VIEWS.length]); },
@@ -338,7 +350,7 @@ for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
     undo: doUndo, smooth() { pushUndo(); for (let k = 0; k < 10; k++) R = R.map((r, i) => i && i < N ? (R[i - 1] + r * 2 + R[i + 1]) / 4 : r); dirty = true; draftSoon(); },
     reset() { if (stage === 'paint') return sure(b, newClay); pushUndo(); lump(); draftSoon(); },
     fire: startFire, spin() { spin = !spin; repanel(); },
-    fill() { pushUndo(); px.fillStyle = color; px.fillRect(0, 0, TW, TH); ptex.needsUpdate = true; hint(); draftSoon(); },
+    fill() { const f = view.te > .6 ? 1 : 0, { x, tex } = FACE[f]; pushUndo(f); x.fillStyle = color; x.fillRect(0, 0, TW, TH); tex.needsUpdate = true; Sound.play('dokun', .8); hint(); draftSoon(); },
     save: savePot, 'new': resume, photo, again() { editing = viewing; viewing = null; held = false; go('paint'); },
     del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); saveShelf(); resume(); openShelf(); }); }
   })[b.id]?.();
@@ -352,15 +364,17 @@ function startFire() {
     if (s < 60) { const el = $('order'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return toast(`Benzerlik %${s}, en az %60`); }
     const c = s >= 90 ? 30 : s >= 78 ? 20 : 10; prof.coins += c; prof.order++; orderOn = false; saveProf(); msg = `+${c}`;
   }
-  fireT = 0; look(1, EL0); go('fire'); if (msg) { coins(); toast(msg, 1); Sound.ding(); }
+  fireT = 0; look(1, EL0); go('fire'); Sound.play('firin'); setTimeout(() => Sound.play('kibrit'), 450); if (msg) { coins(); toast(msg, 1); Sound.play('para'); }
 }
 // Uygulama arkaya atılınca bekleyen kayıtlar hemen yazılır
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (shelfTimer) saveShelf(); if (!held && (stage === 'paint' || (stage === 'shape' && !fresh))) saveDraft(); });
 let draftTimer; // yarım kalan iş sayfa yenilenince de dursun
 function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { if (held) return; try { localStorage.removeItem('comlek.draft'); } catch {} return; } saveDraft();   }, 1500); }
 const saveDraft = () => store('draft', { stage, edit: editing?.id, ...pack() });
-const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85) });
-function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); const im = new Image(); im.onload = () => { px.globalAlpha = 1; px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true; then(); }; im.src = o.paint; }
+const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85), ins: stage === 'shape' || !inner ? null : ic.toDataURL('image/jpeg', .8) });
+function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); clayTex(true); inner = !!o.ins;
+  Promise.all([o.paint, o.ins].map((u, i) => u && new Promise(ok => { const im = new Image(), { x, tex } = FACE[i]; im.onload = () => { x.globalAlpha = 1; x.drawImage(im, 0, 0, TW, TH); tex.needsUpdate = true; ok(); }; im.onerror = ok; im.src = u; }))).then(then);
+}
 function thumb() {
   const w = 300, h = 360, c2 = new T.PerspectiveCamera(20, w / h, .1, 50), hide = [table, baseAO, basin, props, ghost, ring, ...wheel.children.filter(c => c !== pot)], was = hide.map(o => o.visible);
   hide.forEach(o => o.visible = false); if (dirty) build(); c2.position.set(0, 1.35 + 1.2, 9.2); c2.lookAt(0, 1.4, 0); rd.setPixelRatio(1); rd.setSize(w, h, false); rd.render(sc, c2);
@@ -369,9 +383,9 @@ function thumb() {
   const s = canvasOf(220, 264); s.getContext('2d').drawImage(c, 0, 0, 220, 264); return s.toDataURL(); // Safari webp yazamaz
 }
 function savePot() {
-  if (editing) { const o = { ...editing, ...pack(), thumb: thumb() }; shelf = shelf.map(s => s === editing ? o : s); saveShelf(); viewing = o; editing = null; go('view'); return Sound.ding(); }
+  if (editing) { const o = { ...editing, ...pack(), thumb: thumb() }; shelf = shelf.map(s => s === editing ? o : s); saveShelf(); viewing = o; editing = null; go('view'); return Sound.play('raf'); }
   const o = { id: Date.now(), name: `Vazo ${prof.count + 1}`, ...pack(), thumb: thumb() };
-  shelf.unshift(o); saveShelf(); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('+5', 1);
+  shelf.unshift(o); saveShelf(); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.play('raf'); toast('+5', 1);
 }
 function openShelf() {
   $('items').innerHTML = shelf.length ? shelf.map((s, i) => `<button data-i="${i}"><img alt=""><span></span></button>`).join('') : `<p role="img" aria-label="Raf boş">${icon('shelf')}</p>`;
@@ -379,7 +393,7 @@ function openShelf() {
   $('shelf').hidden = false; $('closeShelf').focus();
 }
 const closeShelf = () => { $('shelf').hidden = true; $('shelfBtn').focus(); };
-$('shelfBtn').onclick = () => { if (stage !== 'fire') openShelf(); }; $('closeShelf').onclick = closeShelf;
+$('shelfBtn').onclick = () => { Sound.play('dokun'); if (stage !== 'fire') openShelf(); }; $('closeShelf').onclick = closeShelf;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('shelf').hidden) closeShelf(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.id !== 'nm') { e.preventDefault(); if (stage === 'shape' || stage === 'paint') doUndo(); } });
 $('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; if ((stage === 'shape' && !fresh) || stage === 'paint') held = saveDraft(); clearTimeout(draftTimer); editing = null; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
 $('amb').onclick = () => setAmb((prof.amb + 1) % AMB.length);
@@ -403,6 +417,13 @@ function photo() {
 }
 
 // --- Döngü -------------------------------------------------------------
+// Kil ve fırça sesi parmağın hızını izler; çark dönerken değen fırça da ses çıkarır
+let rubV = 0, rubX = 0, rubY = 0;
+function rub(dt) {
+  const work = g && !g.cam, d = work ? Math.hypot(g.x - rubX, g.y - rubY) / Math.max(dt, .008) / 260 : 0; if (g) { rubX = g.x; rubY = g.y; }
+  rubV += ((work ? Math.min(1, d + .25 * vel / SPIN) : 0) - rubV) * Math.min(1, dt * 9); if (rubV < .01) rubV = 0;
+  Sound.clay(stage === 'shape' ? rubV : 0); Sound.brush(stage === 'paint' ? rubV : 0); Sound.fire(stage === 'fire' ? Math.sin(Math.min(1, fireT) * Math.PI) : 0);
+}
 let prev = performance.now(), vel = 0, laps = [], first = 0;
 function pace(ms) { // 50 karenin ortancası 60 fps'in altındaysa çözünürlüğü düşür; işe yaramıyorsa (düşük güç modu) geri al
   if (first < 0 || ms > 1000 || laps.push(ms) < 50) return; const mid = laps.sort((a, b) => a - b)[25]; laps = [];
@@ -413,7 +434,7 @@ function pace(ms) { // 50 karenin ortancası 60 fps'in altındaysa çözünürl�
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - prev, dt = Math.min(.05, ms / 1000); prev = now;
   if (!$('shelf').hidden) return; pace(ms);
-  const want = { shape: SPIN, fire: .4, paint: spin ? (tool === 'brush' ? .9 : .45) : 0, view: g || pts.size ? 0 : .35 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / SPIN); moveCam(dt); if (stage === 'shape' && g) knead(dt);
+  const want = { shape: SPIN, fire: .4, paint: spin ? (tool === 'brush' ? .9 : .45) : 0, view: g || pts.size ? 0 : .35 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / SPIN); rub(dt); moveCam(dt); if (stage === 'shape' && g) knead(dt);
   if (stage === 'fire') {
     const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
     if (before < .5 && fireT >= .5) { clayTex(true); material(); }

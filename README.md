@@ -11,7 +11,7 @@
 
 ## Yapı
 
-- `js/game.js`: oyun; `js/scene.js`: atölye resmi, ışık haritası, ortamlar; `js/splash.js`: EMU açılışı; `js/sound.js`: WebAudio sesler; `js/icons.js`: ikonlar
+- `js/game.js`: oyun; `js/scene.js`: atölye resmi, ışık haritası, ortamlar; `js/splash.js`: EMU açılışı; `js/sound.js`: ses motoru (gerçek kayıtlar `ses/`, kaynak ve lisans `ses/KAYNAK.md`, hazırlayan `araclar/ses/kil.py`); `js/icons.js`: ikonlar
 - `lib/three.kil.js`: three.js r160'ın yalnız kullanılan parçaları (`npm run three`)
 - `araclar/derle.mjs`: `www/` çıktısı; `araclar/yerel.js`: iPhone paylaşım menüsü
 - `docs/`: destek ve gizlilik sayfaları (GitHub Pages); `magaza/`: App Store metinleri ve ekran görüntüleri
