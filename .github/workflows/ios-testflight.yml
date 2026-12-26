@@ -1,0 +1,129 @@
+# EMUKIL: iOS build → TestFlight (GitHub Actions, Mac gerekmez). EmuAstro ile aynı düzen.
+# Elle başlatılır: Actions → "iOS TestFlight" → Run workflow
+#
+# Repo → Settings → Secrets and variables → Actions (EmuAstro'dakilerle aynı değerler):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (anahtar rolü: Admin), APPLE_TEAM_ID
+# Önce App Store Connect'te com.emukil.app paket kimliğiyle uygulama kaydı açılmalı.
+
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Xcode (en yeni kararlı)
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "Seçilen: $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
+      - name: Oyunu derle
+        run: |
+          npm ci
+          npm run ios
+
+      - name: Gizli değerleri temizle ve denetle
+        env:
+          RAW_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          RAW_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          RAW_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key_id=$(printf '%s' "$RAW_KEY_ID" | LC_ALL=C tr -cd 'A-Za-z0-9')
+          issuer=$(printf '%s' "$RAW_ISSUER_ID" | LC_ALL=C tr -cd 'A-Fa-f0-9-' | tr 'A-F' 'a-f')
+          team=$(printf '%s' "$RAW_TEAM_ID" | LC_ALL=C tr -cd 'A-Za-z0-9')
+          [ ${#key_id} -eq 10 ] || { echo "::error::ASC_KEY_ID eksik ya da 10 karakter değil"; exit 1; }
+          [ ${#issuer} -eq 36 ] || { echo "::error::ASC_ISSUER_ID eksik ya da 36 karakter değil"; exit 1; }
+          [ ${#team} -eq 10 ] || { echo "::error::APPLE_TEAM_ID eksik ya da 10 karakter değil"; exit 1; }
+          case "$ASC_KEY_P8" in *"BEGIN PRIVATE KEY"*) ;; *) echo "::error::ASC_KEY_P8 eksik ya da hatalı"; exit 1 ;; esac
+          { echo "ASC_KEY_ID=$key_id"; echo "ASC_ISSUER_ID=$issuer"; echo "APPLE_TEAM_ID=$team"; } >> "$GITHUB_ENV"
+
+      - name: API anahtarını dosyaya yaz
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
+
+      - name: Arşiv (bulut imzalama)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            | tail -n 200
+
+      - name: Framework imzalarını temizle
+        run: |
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -print0 \
+            | while IFS= read -r -d '' f; do
+                echo "imza siliniyor: $(basename "$f")"
+                codesign --remove-signature "$f" || true
+              done
+
+      - name: TestFlight'a yükle
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            | tail -n 200
+
+      - name: Anahtarı sil
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

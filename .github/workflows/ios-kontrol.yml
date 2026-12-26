@@ -1,0 +1,55 @@
+# iOS uygulamasını iPhone simülatöründe derler, açar ve ekran görüntüsü alır. İmza ve gizli değer gerekmez.
+name: iOS kontrol
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['ios/**', 'js/**', 'img/**', 'lib/**', 'index.html', 'style.css', 'package*.json', 'capacitor.config.json', 'araclar/*js', '.github/workflows/ios-kontrol.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-kontrol-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run ios
+      - name: Derle (Release, simülatör)
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -n 60
+          APP=build/Build/Products/Release-iphonesimulator/App.app
+          du -sh "$APP"; du -sk "$APP"/* | sort -rn | head -12
+          (cd "$(dirname "$APP")" && zip -qry App.zip App.app && ls -la App.zip)
+      - name: Simülatörde aç
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) for x in d[k] if 'iPhone' in x['name'] and 'Pro' in x['name']][-1])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b >/dev/null
+          xcrun simctl install "$ID" build/Build/Products/Release-iphonesimulator/App.app
+          mkdir -p ekran
+          xcrun simctl launch "$ID" com.emukil.app
+          for i in 1 2 3 4; do sleep 12; xcrun simctl io "$ID" screenshot "ekran/$i.png"; done
+          xcrun simctl spawn "$ID" launchctl list | grep com.emukil.app
+      - name: Düğmelere basarak gez (yalnız simülatör kopyasında)
+        run: |
+          ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v][0])")
+          APP=build/Build/Products/Release-iphonesimulator/App.app
+          cat araclar/gezinti.js >> "$APP/public/oyun.js"
+          xcrun simctl uninstall "$ID" com.emukil.app; xcrun simctl install "$ID" "$APP"; xcrun simctl launch "$ID" com.emukil.app
+          for i in 1 2 3 4 5 6 7 8; do sleep 8; xcrun simctl io "$ID" screenshot "ekran/gez$i.png"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ekran
+          path: ekran
+          retention-days: 7

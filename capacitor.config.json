@@ -1,0 +1,8 @@
+{
+  "appId": "com.emukil.app",
+  "appName": "EmuKil",
+  "webDir": "www",
+  "backgroundColor": "#0d3b45",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false },
+  "zoomEnabled": false
+}

@@ -8,8 +8,20 @@ const N = 80, SEG = 80, TW = 1024, TH = 512, RMIN = .12, RMAX = 1.15, HMIN = .5,
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('comlek.' + k)) ?? d; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem('comlek.' + k, JSON.stringify(v)); return true; } catch { return false; } };
 const prof = Object.assign({ coins: 0, order: 0, open: [], amb: 0, count: 0, snd: true }, load('prof', {}));
-let shelf = load('shelf', []);
 const saveProf = () => store('prof', prof);
+// Raf IndexedDB'de durur (localStorage 5 MB'ta dolar); IndexedDB yoksa localStorage'a düşer
+let shelf = [], db = null, shelfTimer = 0;
+const idb = (mode, f) => new Promise((ok, no) => { const t = db.transaction('kv', mode), q = f(t.objectStore('kv')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); });
+const openDb = () => new Promise(ok => { setTimeout(() => ok(null), 2000); try { const q = indexedDB.open('emukil', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); } catch { ok(null); } });
+const oldShelf = () => { try { localStorage.removeItem('comlek.shelf'); } catch {} };
+async function loadShelf() {
+  db = await openDb(); const ls = load('shelf', null); let s = null; if (db) s = await idb('readonly', o => o.get('shelf')).catch(() => null);
+  shelf = ls ?? s ?? []; if (ls && db) saveShelf(); navigator.storage?.persist?.().catch(() => {});
+}
+function saveShelf() {
+  clearTimeout(shelfTimer); shelfTimer = 0;
+  return (db ? idb('readwrite', o => o.put(shelf, 'shelf')).then(oldShelf) : Promise.reject()).catch(() => { if (!store('shelf', shelf)) toast('Raf dolu, önce bir vazo sil'); });
+}
 
 // --- Siparişler: alttan üste yarıçaplar --------------------------------
 const ORDERS = [
@@ -36,17 +48,19 @@ lump();
 // --- 3B sahne ----------------------------------------------------------
 const cv = $('gl'), rd = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
 rd.shadowMap.enabled = true; rd.shadowMap.type = T.PCFSoftShadowMap; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1.1;
+rd.shadowMap.autoUpdate = false; // gölge yalnızca kil ya da ışık değişince yeniden hesaplanır
 const sc = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .1, 60);
-const key = new T.DirectionalLight(0xffffff, 2.5); key.position.set(-5, 4.4, 3.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4; key.shadow.bias = -.0004; key.shadow.normalBias = .035;
+const key = new T.DirectionalLight(0xffffff, 2.5); key.position.set(-5, 4.4, 3.6); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.bias = -.0004; key.shadow.normalBias = .035;
 Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 16 });
 const rim = new T.DirectionalLight(0xffffff, 1.4); rim.position.set(2.5, 3.2, -4);
 const fireL = new T.PointLight(0xff6a1a, 0, 9); fireL.position.set(0, .8, 1.8);
 sc.add(key, rim, fireL);
 // Yansımalar atölyenin kendi ışık haritasından gelir
 const pm = new T.PMREMGenerator(rd), envs = [];
-function envFor(i) { const e = Back.env(i); if (e) sc.environment = envs[i] ??= pm.fromEquirectangular(e).texture; }
-const TL = new T.TextureLoader(), jobs = [];
-function tex(n, srgb, rx = 1, ry = 1) { let t; jobs.push(new Promise(ok => { t = TL.load(`img/${n}.jpg`, ok, undefined, ok); })); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
+const envMake = i => { const e = Back.env(i); return e && (envs[i] ??= pm.fromEquirectangular(e).texture); };
+function envFor(i) { const e = envMake(i); if (e) sc.environment = e; }
+const TL = new T.TextureLoader(), jobs = [], texs = [];
+function tex(n, srgb, rx = 1, ry = 1) { let t; jobs.push(new Promise(ok => { t = TL.load(`img/${n}.webp`, ok, undefined, ok); })); texs.push(t); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const std = (color, roughness, metalness = 0) => new T.MeshStandardMaterial({ color, roughness, metalness });
 const pbr = (map, nor, rgh, x) => new T.MeshStandardMaterial({ map, normalMap: nor, roughnessMap: rgh, roughness: 1, ...x });
@@ -70,7 +84,7 @@ sc.add(basin, wheel, props);
 // --- Vazo --------------------------------------------------------------
 const pc = canvasOf(TW, TH), px = pc.getContext('2d', { willReadFrequently: true }), ptex = new T.CanvasTexture(pc);
 ptex.colorSpace = T.SRGBColorSpace; ptex.wrapS = T.RepeatWrapping; ptex.anisotropy = 8;
-const clayImg = {}; for (const n of ['wet', 'fired']) jobs.push(loadImg(`img/${n}.jpg`).then(i => clayImg[n] = i).catch(() => {}));
+const clayImg = {}; for (const n of ['wet', 'fired']) jobs.push(loadImg(`img/${n}.webp`).then(i => clayImg[n] = i).catch(() => {}));
 function clayTex(fired) {
   const im = clayImg[fired ? 'fired' : 'wet']; px.globalAlpha = 1; px.fillStyle = fired ? '#d08a5f' : '#8a5a42'; px.fillRect(0, 0, TW, TH); if (im) px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true;
 }
@@ -105,7 +119,7 @@ function build() {
   fillGrid(outG, R.map((r, i) => [r, i / N * Ht]));
   const e = R[N], th = Math.min(.09, e * .5), p = [[e, Ht], [e - th * .12, Ht + .025], [e - th * .5, Ht + .037], [e - th * .88, Ht + .025], [e - th, Ht]];
   for (let i = 5; i < IN; i++) { const t = 1 - (i - 4) / (IN - 5) * .93; p.push([Math.max(.04, radius(t) - .09), t * Ht]); }
-  p.push([0, .07 * Ht]); fillGrid(inG, p); potAO.scale.setScalar(R[0] * 1.42); dirty = false;
+  p.push([0, .07 * Ht]); fillGrid(inG, p); potAO.scale.setScalar(R[0] * 1.42); dirty = false; rd.shadowMap.needsUpdate = true;
 }
 // temas halkası ve sipariş çizgisi
 const ring = new T.Mesh(new T.TorusGeometry(1, .012, 8, 72), new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: .85 })); ring.rotation.x = Math.PI / 2; ring.visible = false; sc.add(ring);
@@ -126,21 +140,26 @@ for (let i = 0; i < 60; i++) { spA[i * 3] = (Math.random() - .5) * 3; spA[i * 3 
 spG.setAttribute('position', new T.BufferAttribute(spA, 3)); spk.visible = false; spk.frustumCulled = false; sc.add(spk);
 
 // --- Yerleşim ----------------------------------------------------------
-const TOP = 78;
-let vw = 1, vh = 1, ph = 0;
-function layout() {
-  vw = innerWidth; vh = innerHeight; const p = ph = $('panel').offsetHeight || ph, avail = Math.max(160, vh - p - TOP);
-  rd.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); rd.setSize(vw, vh, false); cam.aspect = vw / vh;
+let vw = 1, vh = 1, ph = 0, laid = '';
+// Kare hızı düşerse 3B çözünürlük basamak basamak iner (ölçüm: pace)
+const RATIOS = [2, 1.6, 1.3, 1]; let q = clamp(load('q', 0) | 0, 0, 3);
+const ratio = () => Math.min(devicePixelRatio || 1, RATIOS[q]);
+function handAt() { const p = new T.Vector3(radius(.55) * .55, Ht * .55, 0).project(cam); $('hand').style.left = (p.x + 1) / 2 * vw + 'px'; $('hand').style.top = (1 - p.y) / 2 * vh + 'px'; }
+function layout(force) {
+  const TOP = document.querySelector('header').offsetHeight + 4, p = $('panel').offsetHeight || ph, now = [innerWidth, innerHeight, p, TOP, devicePixelRatio].join();
+  if (force !== true && now === laid) return handAt(); laid = now;
+  vw = innerWidth; vh = innerHeight; ph = p; const avail = Math.max(160, vh - p - TOP);
+  rd.setPixelRatio(ratio()); rd.setSize(vw, vh, false); cam.aspect = vw / vh;
   const tan = Math.tan(14 * Math.PI / 180), d = Math.max(3.75 * vh / avail, 3.35 * vh / vw) / (2 * tan), el = .17, mid = 1.02;
   cam.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, mid, 0);
   cam.setViewOffset(vw, vh, 0, vh / 2 - (TOP + avail / 2), vw, vh); cam.updateMatrixWorld();
-  const q = new T.Vector3(radius(.55) * .55, Ht * .55, 0).project(cam); $('hand').style.left = (q.x + 1) / 2 * vw + 'px'; $('hand').style.top = (1 - q.y) / 2 * vh + 'px';
+  handAt();
   Back.draw(vh / (2 * tan * d), vw / 2, TOP + avail / 2);
 }
 const lit = []; sc.traverse(o => { if (o.material?.isMeshStandardMaterial) lit.push(o.material); });
 function setAmb(i) {
   prof.amb = i; saveProf(); const A = AMB[i]; Back.set(i); $('amb').innerHTML = icon(['sun', 'rain', 'moon'][i]); label('amb', 'Ortam: ' + A.name);
-  const show = () => { if (prof.amb !== i) return; key.color.set(A.key); key.intensity = A.k; rim.color.set(A.fill); rim.intensity = A.f * .9; envFor(i); for (const m of lit) m.envMapIntensity = A.env; layout(); };
+  const show = () => { if (prof.amb !== i) return; key.color.set(A.key); key.intensity = A.k; rim.color.set(A.fill); rim.intensity = A.f * .9; envFor(i); for (const m of lit) m.envMapIntensity = A.env; rd.shadowMap.needsUpdate = true; layout(true); };
   Sound.mood(i); return Back.load(i).then(show, show);
 }
 
@@ -167,7 +186,7 @@ function stampRing(t) {
   for (let i = 0; i < n; i++) { px.save(); px.translate((i + .5) * cw, y); px.scale(cw / (m.w ? 1 : 1.12), s * sy); px.fillStyle = px.strokeStyle = color; m.d(px); px.restore(); }
 }
 const snap = () => { const c = canvasOf(TW, TH); c.getContext('2d').drawImage(pc, 0, 0); return c; };
-function pushUndo() { undo.push(stage === 'shape' ? { R: R.slice(), Ht } : { c: snap() }); if (undo.length > 14) undo.shift(); syncUndo(); }
+function pushUndo() { undo.push(stage === 'shape' ? { R: R.slice(), Ht } : { c: snap() }); if (undo.length > 10) undo.shift(); syncUndo(); }
 function doUndo() { const u = undo.pop(); if (!u) return; if (u.c) { px.drawImage(u.c, 0, 0); ptex.needsUpdate = true; } else { R = u.R; Ht = u.Ht; dirty = true; } syncUndo(); draftSoon(); }
 const syncUndo = () => { const b = $('undo'); if (b) b.disabled = !undo.length; };
 
@@ -224,7 +243,7 @@ function paintNow() {
     if (!h) { g.last = null; return; }
     if (g.last) { let da = h.a - g.last.a; da -= Math.round(da / TAU) * TAU; const dt = h.t - g.last.t, n = clamp(Math.ceil(Math.hypot(da * radius(h.t), dt * Ht) / .012), 1, 160); for (let i = 1; i <= n; i++) dab(g.last.a + da * i / n, g.last.t + dt * i / n); } else dab(h.a, h.t);
     g.last = h;
-  } else if (h) { px.drawImage(g.base, 0, 0); stampRing(h.t); }
+  } else if (h) { if (g.t === h.t) return; g.t = h.t; px.drawImage(g.base, 0, 0); stampRing(h.t); }
   ptex.needsUpdate = true;
 }
 
@@ -266,14 +285,14 @@ function material() {
   const fired = stage !== 'shape' && !(stage === 'fire' && fireT < .5);
   const n = fired ? dryN : wetN, k = fired ? [.75, .5, .4][glaze] : .85;
   outM.normalMap = outM.clearcoatNormalMap = inM.normalMap = n; outM.roughnessMap = inM.roughnessMap = fired ? dryM : wetM; outM.normalScale.setScalar(k); outM.clearcoatNormalScale.setScalar(fired ? .16 : .8); inM.normalScale.setScalar(.8);
-  outM.roughness = fired ? [1.2, .8, .6][glaze] : .72; outM.clearcoat = fired ? [0, .35, 1][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07][glaze] : .3; outM.needsUpdate = true;
+  outM.roughness = fired ? [1.2, .8, .6][glaze] : .72; outM.clearcoat = fired ? [.001, .35, 1][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07][glaze] : .3; outM.needsUpdate = true;
   inM.color.set(fired ? 0xc98258 : 0x7d4e39); inM.roughness = fired ? 1.15 : .75;
 }
 // editing: raftan alınıp yeniden boyanan vazo; held: raftan vazo bakılırken bekleyen yarım iş
 let editing = null, held = false;
 function resume() { const d = held && load('draft', null); held = false; if (!d) return newClay(); viewing = null; editing = shelf.find(s => s.id === d.edit) || null; clayTex(d.stage === 'paint'); unpack(d, () => go(d.stage)); }
 function newClay() { viewing = editing = null; held = false; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
-$('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value || 'Vazo'; store('shelf', shelf); } });
+$('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value.trim() || 'Vazo'; clearTimeout(shelfTimer); shelfTimer = setTimeout(saveShelf, 600); } });
 for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.ding(); } tool = d.t; return repanel(); }
@@ -286,7 +305,7 @@ for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
     fire: startFire, spin() { spin = !spin; repanel(); },
     fill() { pushUndo(); px.fillStyle = color; px.fillRect(0, 0, TW, TH); ptex.needsUpdate = true; hint(); draftSoon(); },
     save: savePot, 'new': resume, photo, again() { editing = viewing; viewing = null; held = false; go('paint'); },
-    del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); store('shelf', shelf); resume(); openShelf(); }); }
+    del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); saveShelf(); resume(); openShelf(); }); }
   })[b.id]?.();
 });
 function sure(b, f) { if (b.dataset.sure) return f(); const o = b.innerHTML, l = b.title; b.dataset.sure = 1; b.innerHTML = icon('check'); label(b.id, 'Onayla: ' + l); setTimeout(() => { if (b.isConnected) { b.innerHTML = o; label(b.id, l); delete b.dataset.sure; } }, 2500); }
@@ -300,22 +319,24 @@ function startFire() {
   }
   fireT = 0; go('fire'); if (msg) { coins(); toast(msg, 1); Sound.ding(); }
 }
+// Uygulama arkaya atılınca bekleyen kayıtlar hemen yazılır
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (shelfTimer) saveShelf(); if (!held && (stage === 'paint' || (stage === 'shape' && !fresh))) saveDraft(); });
 let draftTimer; // yarım kalan iş sayfa yenilenince de dursun
-function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { if (held) return; try { localStorage.removeItem('comlek.draft'); } catch {} return; } saveDraft(); }, 500); }
+function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { if (held) return; try { localStorage.removeItem('comlek.draft'); } catch {} return; } saveDraft();   }, 1500); }
 const saveDraft = () => store('draft', { stage, edit: editing?.id, ...pack() });
 const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85) });
 function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); const im = new Image(); im.onload = () => { px.globalAlpha = 1; px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true; then(); }; im.src = o.paint; }
 function thumb() {
   const w = 300, h = 360, c2 = new T.PerspectiveCamera(20, w / h, .1, 50), hide = [table, baseAO, basin, props, ghost, ring, ...wheel.children.filter(c => c !== pot)], was = hide.map(o => o.visible);
   hide.forEach(o => o.visible = false); if (dirty) build(); c2.position.set(0, 1.35 + 1.2, 9.2); c2.lookAt(0, 1.4, 0); rd.setPixelRatio(1); rd.setSize(w, h, false); rd.render(sc, c2);
-  const c = canvasOf(w, h); c.getContext('2d').drawImage(cv, 0, 0); hide.forEach((o, i) => o.visible = was[i]); layout();
-  const u = c.toDataURL('image/webp', .85); return u;
+  const c = canvasOf(w, h); c.getContext('2d').drawImage(cv, 0, 0); hide.forEach((o, i) => o.visible = was[i]); layout(true);
+  const u = c.toDataURL('image/webp', .85); if (u.startsWith('data:image/webp')) return u;
+  const s = canvasOf(220, 264); s.getContext('2d').drawImage(c, 0, 0, 220, 264); return s.toDataURL(); // Safari webp yazamaz
 }
 function savePot() {
-  if (editing) { const o = { ...editing, ...pack(), thumb: thumb() }; if (!store('shelf', shelf.map(s => s === editing ? o : s))) return toast('Raf dolu, önce bir vazo sil'); shelf = shelf.map(s => s === editing ? o : s); viewing = o; editing = null; go('view'); return Sound.ding(); }
+  if (editing) { const o = { ...editing, ...pack(), thumb: thumb() }; shelf = shelf.map(s => s === editing ? o : s); saveShelf(); viewing = o; editing = null; go('view'); return Sound.ding(); }
   const o = { id: Date.now(), name: `Vazo ${prof.count + 1}`, ...pack(), thumb: thumb() };
-  if (!store('shelf', [o, ...shelf])) return toast('Raf dolu, önce bir vazo sil');
-  shelf.unshift(o); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('+5', 1);
+  shelf.unshift(o); saveShelf(); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('+5', 1);
 }
 function openShelf() {
   $('items').innerHTML = shelf.length ? shelf.map((s, i) => `<button data-i="${i}"><img alt=""><span></span></button>`).join('') : `<p role="img" aria-label="Raf boş">${icon('shelf')}</p>`;
@@ -335,18 +356,26 @@ addEventListener('pointerup', e => { if (prof.snd && !e.target.closest?.('#snd')
 
 // Fotoğraf: Claude içinde downloads yeteneği, normal sitede <a download>
 let saver = null;
-if (window.claude?.use) claude.use('downloads').then(d => { if (d) { saver = (data, filename) => d.save({ filename, data }); if ($('photo')) $('photo').hidden = false; } }).catch(() => {});
+if (window.Yerel) saver = Yerel.paylas; // iOS uygulaması (araclar/yerel.js)
+else if (window.claude?.use) claude.use('downloads').then(d => { if (d) { saver = (data, filename) => d.save({ filename, data }); if ($('photo')) $('photo').hidden = false; } }).catch(() => {});
 else saver = (b, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 function photo() {
-  rd.render(sc, cam); const k = cv.width / vw, h = vh - $('panel').offsetHeight - 10, w = Math.min(vw, h), c = canvasOf(w * k, h * k), x = c.getContext('2d');
-  for (const s of [Back.canvas, cv]) x.drawImage(s, (vw - w) / 2 * k, 10 * k, w * k, h * k, 0, 0, w * k, h * k);
+  rd.render(sc, cam); const k = Math.min(devicePixelRatio || 1, 2), h = vh - $('panel').offsetHeight - 10, w = Math.min(vw, h), c = canvasOf(w * k, h * k), x = c.getContext('2d');
+  for (const s of [Back.canvas, cv]) { const f = s.width / vw; x.drawImage(s, (vw - w) / 2 * f, 10 * f, w * f, h * f, 0, 0, w * k, h * k); }
   c.toBlob(async b => { try { await saver(b, 'vazo.png'); } catch { toast('Fotoğraf indirilmedi.'); } }, 'image/png');
 }
 
 // --- Döngü -------------------------------------------------------------
-let prev = performance.now(), vel = 0;
+let prev = performance.now(), vel = 0, laps = [], first = 0;
+function pace(ms) { // 50 karenin ortancası 60 fps'in altındaysa çözünürlüğü düşür; işe yaramıyorsa (düşük güç modu) geri al
+  if (first < 0 || ms > 1000 || laps.push(ms) < 50) return; const mid = laps.sort((a, b) => a - b)[25]; laps = [];
+  if (mid < 20) { if (first) { store('q', q); first = -1; } return; }
+  if (q < 3) { first ||= mid; q++; } else { if (first && mid > first * .85) q = 0; else if (first) store('q', q); first = -1; }
+  layout(true);
+}
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000); prev = now;
+  requestAnimationFrame(frame); const ms = now - prev, dt = Math.min(.05, ms / 1000); prev = now;
+  if (!$('shelf').hidden) return; pace(ms);
   const want = { shape: 7.5, fire: .5, paint: spin ? (tool === 'brush' ? 1.7 : .7) : 0, view: g ? 0 : .6 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / 7.5);
   if (stage === 'fire') {
     const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
@@ -363,11 +392,16 @@ function frame(now) {
   if (!calm || !(now / 40 % 20 | 0)) Back.anim(calm ? 1 : now / 1000);
   rd.render(sc, cam);
 }
-addEventListener('resize', layout); document.fonts?.ready.then(layout);
-coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').innerHTML = icon('x'); $('hand').innerHTML = icon('hand');
+addEventListener('resize', layout);
+cv.addEventListener('webglcontextrestored', () => { envs.length = 0; envFor(prof.amb); rd.shadowMap.needsUpdate = true; });
+$('panel').addEventListener('keydown', e => { if (e.target.id === 'nm' && e.key === 'Enter') e.target.blur(); }); $('panel').addEventListener('focusout', () => scrollTo(0, 0)); document.fonts?.ready.then(layout);
+coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').innerHTML = icon('x'); document.querySelector('summary').innerHTML = icon('lock'); $('hand').innerHTML = icon('hand');
 // Dokular ve atölye resmi inince başla; açılış ekranı o sırada görünür
-Promise.all([setAmb(prof.amb % AMB.length), ...jobs]).then(() => {
-  clayTex(false); const dr = load('draft', null), start = s => { go(s); requestAnimationFrame(t => { frame(t); Splash.ready(); }); AMB.forEach((_, i) => Back.load(i).catch(() => {})); };
+Promise.all([loadShelf(), setAmb(prof.amb % AMB.length), ...jobs, ...AMB.map((_, i) => Back.load(i).catch(() => {}))]).then(async () => {
+  // Işıklar, dokular ve gölgelendiriciler açılışta hazırlanır; oyun içinde takılma olmaz
+  for (const i of AMB.keys()) { envMake(i); await new Promise(requestAnimationFrame); }
+  texs.forEach(t => rd.initTexture(t)); rd.compile(sc, cam);
+  clayTex(false); const dr = load('draft', null), start = s => { go(s); requestAnimationFrame(t => { frame(t); Splash.ready(); }); };
   if (dr) { fresh = false; editing = shelf.find(s => s.id === dr.edit) || null; if (dr.stage === 'paint') clayTex(true); unpack(dr, () => start(dr.stage === 'paint' ? 'paint' : 'shape')); } else start('shape');
 });
 }

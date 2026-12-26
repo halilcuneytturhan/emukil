@@ -25,6 +25,7 @@ const Sound = (() => {
     timer = setTimeout(tick, 700 + Math.random() * 1500);
   }
   document.addEventListener('visibilitychange', () => { if (ac && on) document.hidden ? ac.suspend() : ac.resume(); });
+  addEventListener('pointerdown', () => { if (ac && on && ac.state !== 'running') ac.resume(); }); // arama gelip kesilince geri dön
   return {
     toggle() {
       on = !on;
