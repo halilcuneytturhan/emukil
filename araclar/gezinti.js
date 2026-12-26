@@ -9,7 +9,7 @@
   addEventListener('error', e => say('HATA ' + e.message)); addEventListener('unhandledrejection', e => say('RED ' + (e.reason?.message || e.reason)));
   (async () => {
     document.body.append(log); while ($('#splash')) await w(100); say(`dpr ${devicePixelRatio} ${innerWidth}x${innerHeight} üst ${$('header').offsetHeight}`);
-    await fps('şekil'); for (const s of ['#ord', '#ord', '#smooth', '#undo', '#finger', '#amb', '#amb', '#amb', '#snd', '#snd', '#shelfBtn', '#closeShelf', '#fire']) { await tap(s); say('✓ ' + s); }
+    await fps('şekil'); for (const s of ['#cam', '#cam', '#cam', '#ord', '#ord', '#smooth', '#undo', '#finger', '#amb', '#amb', '#amb', '#snd', '#snd', '#shelfBtn', '#closeShelf', '#fire']) { await tap(s); say('✓ ' + s); }
     await until('#save'); for (const s of ['#c4', '#t-band', '#fill', '#size', '#glaze', '#spin', '#spin']) { await tap(s); say('✓ ' + s); } await fps('boya');
     await tap('#save'); await tap('#shelfBtn'); await until('#items button'); await tap('#items button'); await until('#photo'); await fps('raf'); say('düğmeler tamam'); await tap('#photo'); await w(15000); say($('#toast').classList.contains('on') || /indirilmedi/.test($('#toast').textContent) ? 'HATA paylaşım' : 'paylaşım hatasız'); say('BİTTİ');
   })().catch(e => say('HATA ' + e.message));

@@ -150,11 +150,28 @@ function layout(force) {
   if (force !== true && now === laid) return handAt(); laid = now;
   vw = innerWidth; vh = innerHeight; ph = p; const avail = Math.max(160, vh - p - TOP);
   rd.setPixelRatio(ratio()); rd.setSize(vw, vh, false); cam.aspect = vw / vh;
-  const tan = Math.tan(14 * Math.PI / 180), d = Math.max(3.75 * vh / avail, 3.35 * vh / vw) / (2 * tan), el = .17, mid = 1.02;
-  cam.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, mid, 0);
-  cam.setViewOffset(vw, vh, 0, vh / 2 - (TOP + avail / 2), vw, vh); cam.updateMatrixWorld();
-  handAt();
-  Back.draw(vh / (2 * tan * d), vw / 2, TOP + avail / 2);
+  const tan = Math.tan(14 * Math.PI / 180), d = Math.max(3.75 * vh / avail, 3.35 * vh / vw) / (2 * tan), cy = TOP + avail / 2;
+  view.d = d; cam.setViewOffset(vw, vh, 0, vh / 2 - cy, vw, vh); $('rail').style.top = cy + 'px';
+  aim(1, EL0); view.e0 = edge(); applyCam(); Back.draw(vh / (2 * tan * d), vw / 2, cy);
+}
+// Kamera: z yakınlık, e bakış açısı (radyan). tz/te hedefler; hareket yumuşak gelir
+const EL0 = .17, EL1 = 1.15, ZMAX = 2.8, VIEWS = [[1, EL0], [1.75, .3], [1.6, 1.02]];
+const view = { z: 1, e: EL0, tz: 1, te: EL0, d: 10, e0: [0, 1], bg: [1, 0, 0] };
+const look = (z, e) => { view.tz = clamp(z, 1, ZMAX); view.te = clamp(e, .08, EL1); };
+function aim(z, e) {
+  const d = view.d / z, y = mix(1.02, Ht * mix(.52, .8, clamp((e - EL0) / .8, 0, 1)), clamp((z - 1) / .6, 0, 1));
+  cam.position.set(0, y + d * Math.sin(e), d * Math.cos(e)); cam.lookAt(0, y, 0); cam.updateMatrixWorld();
+}
+// Masanın arka kenarının ekrandaki yeri ve ölçeği; atölye resmi bu kenara yapışık kalır
+function edge() { const a = new T.Vector3(0, -.7, -2.15).project(cam), b = new T.Vector3(1, -.7, -2.15).project(cam); return [(1 - a.y) / 2 * vh, b.x - a.x]; }
+function applyCam() {
+  aim(view.z, view.e); const [y, k] = edge(), [y0, k0] = view.e0, m = Math.max(1, k / k0, y / y0); view.bg = [m, y, y0];
+  const t = m < 1.001 && Math.abs(y - y0) < .5 ? '' : `translate(0,${y - y0}px) scale(${m})`; for (const id of ['bg', 'fx']) { const e = $(id).style; e.transformOrigin = `50% ${y0}px`; e.transform = t; }
+  if (!$('hand').hidden) handAt();
+}
+function moveCam(dt) {
+  const f = calm ? 1 : 1 - Math.exp(-dt * 11), a = view.tz - view.z, b = view.te - view.e; if (!a && !b) return;
+  if (Math.abs(a) + Math.abs(b) < .001) { view.z = view.tz; view.e = view.te; } else { view.z += a * f; view.e += b * f; } applyCam();
 }
 const lit = []; sc.traverse(o => { if (o.material?.isMeshStandardMaterial) lit.push(o.material); });
 function setAmb(i) {
@@ -196,44 +213,61 @@ const setRay = (x, y) => { v2.set(x / vw * 2 - 1, 1 - y / vh * 2); ray.setFromCa
 function plane(x, y) { const { origin: o, direction: d } = setRay(x, y), k = -o.z / d.z; return [o.x + d.x * k, o.y + d.y * k]; }
 function hit(x, y) { // ışını adım adım yürüt, profile girdiği yeri bul
   const { origin: o, direction: d } = setRay(x, y), at = k => { const X = o.x + d.x * k, Y = o.y + d.y * k, Z = o.z + d.z * k; return Y >= 0 && Y <= Ht && Math.hypot(X, Z) < radius(Y / Ht) ? [X, Y, Z] : null; };
-  const c = o.length(); for (let k = c - 2.5; k < c + 1.5; k += .02) if (at(k)) { let a = k - .02, b = k; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; at(m) ? b = m : a = m; } const p = at(b); return { a: Math.atan2(p[0], p[2]) - wheel.rotation.y, t: p[1] / Ht }; }
+  const c = o.length(); for (let k = c - 2.5; k < c + 1.5; k += .02) if (at(k)) { let a = k - .02, b = k; for (let i = 0; i < 7; i++) { const m = (a + b) / 2; at(m) ? b = m : a = m; } const p = at(b); if (Math.hypot(p[0], p[2]) < radius(p[1] / Ht) - .03) return null; return { a: Math.atan2(p[0], p[2]) - wheel.rotation.y, t: p[1] / Ht }; }
   return null;
 }
 let g = null;
+const SPIN = 2.4, pts = new Map(); let pinch = null;
+// Kil parmağı ağırdan izler: hareketin yarısı kadar ve saniyede sınırlı hızla
+const FEEL = .45, WMAX = .32, HMAXV = .4;
+function knead(dt) {
+  const w = clamp(g.qw || 0, -WMAX * dt, WMAX * dt), h = clamp(g.qh || 0, -HMAXV * dt, HMAXV * dt);
+  if (w) { g.qw -= w; widen(cursorT, w); } if (h) { g.qh -= h; stretch(1 + h / Ht); }
+}
 function widen(t, dr) {
   const s = .05 + finger * .22; for (let i = 0; i <= N; i++) R[i] = clamp(R[i] + dr * Math.exp(-(((i / N - t) / s) ** 2)), i < 6 ? .24 : RMIN, RMAX);
   const lim = .055 * Ht; for (let i = 1; i <= N; i++) R[i] = clamp(R[i], R[i - 1] - lim, R[i - 1] + lim); dirty = true;
 }
 function stretch(f) { const h = clamp(Ht * f, HMIN, HMAX), k = (h / Ht) ** -.4; Ht = h; R = R.map((r, i) => clamp(r * k, i < 6 ? .24 : RMIN, RMAX)); dirty = true; }
 cv.addEventListener('pointerdown', e => {
-  if (g || !e.isPrimary) return;
-  const p = plane(e.clientX, e.clientY);
+  pts.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId);
+  if (pts.size === 2) { // ikinci parmak: yeni başlayan iş geri alınır, kamera devreye girer
+    if (g && !g.cam && stage !== 'view') { if (performance.now() - g.t0 < 350 || Math.hypot(g.x - g.x0, g.y - g.y0) < 12) doUndo(); draftSoon(); }
+    g = null; pinch = two(); hint(); return;
+  }
+  if (g || pts.size > 1) return;
+  const p = plane(e.clientX, e.clientY), orbit = () => { g = { x: e.clientX, y: e.clientY, cam: true }; };
   if (stage === 'shape') {
-    if (p[1] < -.3 || p[1] > Ht + .5 || Math.abs(p[0]) > RMAX + .5) return;
-    pushUndo(); g = { x: e.clientX, y: e.clientY, p, side: Math.sign(p[0]) || 1, mode: null };
-  } else if (stage === 'paint') { const h = hit(e.clientX, e.clientY); if (!h) return; pushUndo(); g = { x: e.clientX, y: e.clientY, last: null, base: undo.at(-1).c }; }
-  else if (stage === 'view') g = { x: e.clientX, y: e.clientY };
-  if (g) { g.id = e.pointerId; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; }
+    const near = p[1] > -.15 && p[1] < Ht + .25 && Math.abs(p[0]) < radius(p[1] / Ht) + .3;
+    if (!near) orbit(); else pushUndo(), g = { x: e.clientX, y: e.clientY, p, side: Math.sign(p[0]) || 1, mode: null };
+  } else if (stage === 'paint') { const h = hit(e.clientX, e.clientY); if (!h) orbit(); else pushUndo(), g = { x: e.clientX, y: e.clientY, last: null, base: undo.at(-1).c }; }
+  else if (stage === 'view') orbit();
+  if (g) { g.id = e.pointerId; g.t0 = performance.now(); g.x0 = g.x; g.y0 = g.y; cv.style.cursor = 'grabbing'; }
 });
 cv.addEventListener('pointermove', e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pts.size === 2) { const n = two(); look(view.tz * n[2] / pinch[2], view.te + (n[1] - pinch[1]) * .006); wheel.rotation.y += (n[0] - pinch[0]) * .008; pinch = n; return; }
   if (!g || e.pointerId !== g.id) return;
-  if (stage === 'view') wheel.rotation.y += (e.clientX - g.x) * .01;
-  if (stage === 'shape') {
+  if (g.cam) { wheel.rotation.y += (e.clientX - g.x) * .008; look(view.tz, view.te + (e.clientY - g.y) * .005); }
+  else if (stage === 'shape') {
     const p = plane(e.clientX, e.clientY);
     if (!g.mode) { const dx = Math.abs(e.clientX - g.x), dy = Math.abs(e.clientY - g.y); if (Math.hypot(dx, dy) < 6) return; g.mode = dy > dx * 1.3 ? 'h' : 'w'; fresh = false; }
     const dx = p[0] - g.p[0], dy = p[1] - g.p[1]; cursorT = clamp(p[1] / Ht, 0, 1);
-    if (g.mode === 'h') stretch(1 + dy / Ht * .8); else widen(cursorT, dx * g.side);
+    if (g.mode === 'h') g.qh = clamp((g.qh || 0) + dy * FEEL, -.12, .12); else g.qw = clamp((g.qw || 0) + dx * g.side * FEEL, -.1, .1);
     g.p = p;
   }
   g.x = e.clientX; g.y = e.clientY;
 });
-const end = e => { if (!g || e.pointerId !== g.id) return; if (stage === 'paint') paintNow(); g = null; cv.style.cursor = ''; hint(); draftSoon(); };
+const two = () => { const [a, b] = [...pts.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))]; };
+cv.addEventListener('wheel', e => { e.preventDefault(); look(view.tz * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), view.te); }, { passive: false });
+const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!g || e.pointerId !== g.id) return; if (stage === 'paint') paintNow(); g = null; cv.style.cursor = ''; hint(); draftSoon(); };
 cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
 cv.addEventListener('keydown', e => {
+  if (e.key === '+' || e.key === '-') return look(view.tz * (e.key === '+' ? 1.15 : .87), view.te);
   if (stage !== 'shape' && stage !== 'paint') return; const d = { ArrowUp: 1, ArrowDown: -1 }[e.key], w = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!d && !w && e.key !== 'Enter') return; e.preventDefault(); keyT = 90;
   if (d && !(e.shiftKey && stage === 'shape')) cursorT = clamp(cursorT + d * .03, 0, 1);
-  else if (stage === 'shape' && e.key !== 'Enter') { if (!e.repeat) pushUndo(); d ? stretch(1 + d * .03) : widen(cursorT, w * .03); draftSoon(); }
+  else if (stage === 'shape' && e.key !== 'Enter') { if (!e.repeat) pushUndo(); d ? stretch(1 + d * .015) : widen(cursorT, w * .015); draftSoon(); }
   else if (stage === 'paint' && e.key === 'Enter') { pushUndo(); if (tool === 'brush') { for (let i = 0; i < 200; i++) dab(i / 200 * TAU, cursorT); } else stampRing(cursorT); ptex.needsUpdate = true; draftSoon(); }
 });
 let keyT = 0;
@@ -257,19 +291,19 @@ function hint() { $('hand').hidden = !(stage === 'shape' && fresh); }
 function coins() { $('coins').textContent = prof.coins; $('coins').setAttribute('aria-label', prof.coins + ' altın'); }
 function panel() {
   const sh = stage === 'shape', pa = stage === 'paint';
-  $('order').hidden = !(sh && orderOn); ghost.visible = sh && orderOn; $('heat').hidden = stage !== 'fire'; $('panel').hidden = stage === 'fire'; $('rail').hidden = !(sh || pa);
-  const undoB = btn('undo', icon('undo'), 'Geri al');
+  $('order').hidden = !(sh && orderOn); ghost.visible = sh && orderOn; $('heat').hidden = stage !== 'fire'; $('panel').hidden = stage === 'fire'; $('rail').hidden = stage === 'fire';
+  const camB = btn('cam', icon('eye'), 'Bakış: önden, yakından, içeriden'), undoB = btn('undo', icon('undo'), 'Geri al');
   if (sh) {
-    $('rail').innerHTML = undoB + btn('smooth', icon('smooth'), 'Yüzeyi düzelt') + btn('finger', dot(finger), 'Parmak genişliği');
+    $('rail').innerHTML = camB + undoB + btn('smooth', icon('smooth'), 'Yüzeyi düzelt') + btn('finger', dot(finger), 'Parmak genişliği');
     $('panel').innerHTML = `<div class="act">${btn('ord', icon('order'), 'Sipariş', press(orderOn))}${btn('fire', icon('fire'), 'Fırına ver', 'class="go"')}${btn('reset', icon('reset'), 'Baştan başla')}</div>`;
   }
   if (pa) {
-    $('rail').innerHTML = undoB + btn('size', dot(size), 'Boyut') + btn('fill', icon('fill'), 'Hepsini boya') + btn('glaze', icon('g' + glaze), 'Sır: ' + GLAZE[glaze]) + btn('spin', icon(spin ? 'pause' : 'spin'), spin ? 'Çarkı durdur' : 'Çarkı döndür');
+    $('rail').innerHTML = camB + undoB + btn('size', dot(size), 'Boyut') + btn('fill', icon('fill'), 'Hepsini boya') + btn('glaze', icon('g' + glaze), 'Sır: ' + GLAZE[glaze]) + btn('spin', icon(spin ? 'pause' : 'spin'), spin ? 'Çarkı durdur' : 'Çarkı döndür');
     $('panel').innerHTML = `<div class="strip">${COLORS.map((c, i) => btn('c' + i, '', 'Renk ' + (i + 1), `class="sw" data-c="${c}" style="--c:${c}" ${press(c === color)}`)).join('')}</div>
       <div class="strip">${btn('t-brush', icon('brush'), 'Fırça', 'data-t="brush" ' + press(tool === 'brush'))}${btn('t-band', icon('band'), 'Bant', 'data-t="band" ' + press(tool === 'band'))}${Object.entries(MOTIFS).map(([k, m]) => btn('t-' + k, '<canvas width="96" height="96"></canvas>' + (locked(k) ? `<em>${m.cost}</em>` : ''), m.n + (locked(k) ? `, ${m.cost} altın` : ''), `class="mo" data-t="${k}" ${press(tool === k)}`)).join('')}</div>
       <div class="act"><span></span>${btn('save', icon('check'), 'Rafa kaldır', 'class="go"')}${btn('reset', icon('reset'), 'Yeni kil')}</div>`;
   }
-  if (stage === 'view') { $('panel').innerHTML = `<input id="nm" type="text" maxlength="24" aria-label="Vazonun adı"><div class="act"><div>${btn('del', icon('trash'), 'Sil')}${btn('again', icon('brush'), 'Yeniden boya')}</div>${btn('new', icon('plus'), 'Yeni vazo', 'class="go"')}${btn('photo', icon('save'), 'Fotoğrafını indir', 'hidden')}</div>`; $('nm').value = viewing.name; $('photo').hidden = !saver; }
+  if (stage === 'view') { $('rail').innerHTML = camB; $('panel').innerHTML = `<input id="nm" type="text" maxlength="24" aria-label="Vazonun adı"><div class="act"><div>${btn('del', icon('trash'), 'Sil')}${btn('again', icon('brush'), 'Yeniden boya')}</div>${btn('new', icon('plus'), 'Yeni vazo', 'class="go"')}${btn('photo', icon('save'), 'Fotoğrafını indir', 'hidden')}</div>`; $('nm').value = viewing.name; $('photo').hidden = !saver; }
   $('panel').querySelectorAll('.mo').forEach(b => { const c = b.querySelector('canvas').getContext('2d'); c.translate(48, 48); c.scale(86, 86); c.fillStyle = c.strokeStyle = b.getAttribute('aria-pressed') === 'true' ? '#0d3b45' : '#f6fbfa'; if (locked(b.dataset.t)) c.globalAlpha = .45; MOTIFS[b.dataset.t].d(c); });
   syncUndo(); hint(); layout();
 }
@@ -291,13 +325,14 @@ function material() {
 // editing: raftan alınıp yeniden boyanan vazo; held: raftan vazo bakılırken bekleyen yarım iş
 let editing = null, held = false;
 function resume() { const d = held && load('draft', null); held = false; if (!d) return newClay(); viewing = null; editing = shelf.find(s => s.id === d.edit) || null; clayTex(d.stage === 'paint'); unpack(d, () => go(d.stage)); }
-function newClay() { viewing = editing = null; held = false; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
+function newClay() { viewing = editing = null; held = false; look(1, EL0); lump(); clayTex(false); fresh = !prof.count; go('shape'); }
 $('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value.trim() || 'Vazo'; clearTimeout(shelfTimer); shelfTimer = setTimeout(saveShelf, 600); } });
 for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.ding(); } tool = d.t; return repanel(); }
   if (d.c) { color = d.c; return repanel(); }
   ({
+    cam() { const i = VIEWS.findIndex(v => Math.abs(v[0] - view.tz) + Math.abs(v[1] - view.te) < .05); look(...VIEWS[(i + 1) % VIEWS.length]); },
     ord() { orderOn = !orderOn; buildGhost(); scored = -1; repanel(); },
     finger() { finger = next(FINGERS, finger); repanel(); }, size() { size = next(SIZES, size); repanel(); }, glaze() { glaze = (glaze + 1) % 3; material(); draftSoon(); repanel(); },
     undo: doUndo, smooth() { pushUndo(); for (let k = 0; k < 10; k++) R = R.map((r, i) => i && i < N ? (R[i - 1] + r * 2 + R[i + 1]) / 4 : r); dirty = true; draftSoon(); },
@@ -317,7 +352,7 @@ function startFire() {
     if (s < 60) { const el = $('order'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); return toast(`Benzerlik %${s}, en az %60`); }
     const c = s >= 90 ? 30 : s >= 78 ? 20 : 10; prof.coins += c; prof.order++; orderOn = false; saveProf(); msg = `+${c}`;
   }
-  fireT = 0; go('fire'); if (msg) { coins(); toast(msg, 1); Sound.ding(); }
+  fireT = 0; look(1, EL0); go('fire'); if (msg) { coins(); toast(msg, 1); Sound.ding(); }
 }
 // Uygulama arkaya atılınca bekleyen kayıtlar hemen yazılır
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (shelfTimer) saveShelf(); if (!held && (stage === 'paint' || (stage === 'shape' && !fresh))) saveDraft(); });
@@ -361,7 +396,9 @@ else if (window.claude?.use) claude.use('downloads').then(d => { if (d) { saver 
 else saver = (b, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 function photo() {
   rd.render(sc, cam); const k = Math.min(devicePixelRatio || 1, 2), h = vh - $('panel').offsetHeight - 10, w = Math.min(vw, h), c = canvasOf(w * k, h * k), x = c.getContext('2d');
-  for (const s of [Back.canvas, cv]) { const f = s.width / vw; x.drawImage(s, (vw - w) / 2 * f, 10 * f, w * f, h * f, 0, 0, w * k, h * k); }
+  for (const s of [Back.canvas, cv]) { // atölye resmi kamerayla kaydırılmış olabilir
+    const [m, y, y0] = s === cv ? [1, 0, 0] : view.bg, X = vw / 2 * (1 - m) - (vw - w) / 2, Y = y - y0 * m - 10; x.drawImage(s, X * k, Y * k, vw * m * k, vh * m * k);
+  }
   c.toBlob(async b => { try { await saver(b, 'vazo.png'); } catch { toast('Fotoğraf indirilmedi.'); } }, 'image/png');
 }
 
@@ -376,7 +413,7 @@ function pace(ms) { // 50 karenin ortancası 60 fps'in altındaysa çözünürl�
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - prev, dt = Math.min(.05, ms / 1000); prev = now;
   if (!$('shelf').hidden) return; pace(ms);
-  const want = { shape: 7.5, fire: .5, paint: spin ? (tool === 'brush' ? 1.7 : .7) : 0, view: g ? 0 : .6 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / 7.5);
+  const want = { shape: SPIN, fire: .4, paint: spin ? (tool === 'brush' ? .9 : .45) : 0, view: g || pts.size ? 0 : .35 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / SPIN); moveCam(dt); if (stage === 'shape' && g) knead(dt);
   if (stage === 'fire') {
     const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
     if (before < .5 && fireT >= .5) { clayTex(true); material(); }
@@ -388,7 +425,7 @@ function frame(now) {
   if (stage === 'paint' && g) paintNow();
   if (dirty) { build(); if (orderOn && stage === 'shape') scored = -1; }
   if (scored < 0 && orderOn) { scored = score(); drawOrder(); }
-  if (keyT > 0) keyT--; ring.visible = (stage === 'shape' && !!g) || (keyT > 0 && (stage === 'shape' || stage === 'paint')); if (ring.visible) { const r = radius(cursorT) + .015; ring.scale.set(r, r, 1); ring.position.y = cursorT * Ht; }
+  if (keyT > 0) keyT--; ring.visible = (stage === 'shape' && !!g && !g.cam) || (keyT > 0 && (stage === 'shape' || stage === 'paint')); if (ring.visible) { const r = radius(cursorT) + .015; ring.scale.set(r, r, 1); ring.position.y = cursorT * Ht; }
   if (!calm || !(now / 40 % 20 | 0)) Back.anim(calm ? 1 : now / 1000);
   rd.render(sc, cam);
 }
