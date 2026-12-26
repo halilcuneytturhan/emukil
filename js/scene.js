@@ -2,7 +2,7 @@
 const AMB = [
   { name: 'Şafak', key: 0xffdcb4, fill: 0xffb48a, k: 3.6, f: 1, env: 1.1 },
   { name: 'Yağmur', key: 0xdfeaf2, fill: 0xb9d2dc, k: 2.2, f: .7, env: 1.5 },
-  { name: 'Gece', key: 0xffbe82, fill: 0x6f8fe0, k: 2.4, f: 1.3, env: .9 }
+  { name: 'Gece', key: 0xffbe82, fill: 0x6f8fe0, k: 2.4, f: .4, env: 1.1 }
 ];
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const Back = (() => {

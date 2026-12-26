@@ -269,7 +269,10 @@ function material() {
   outM.roughness = fired ? [1.2, .8, .6][glaze] : .72; outM.clearcoat = fired ? [0, .35, 1][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07][glaze] : .3; outM.needsUpdate = true;
   inM.color.set(fired ? 0xc98258 : 0x7d4e39); inM.roughness = fired ? 1.15 : .75;
 }
-function newClay() { viewing = null; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
+// editing: raftan alınıp yeniden boyanan vazo; held: raftan vazo bakılırken bekleyen yarım iş
+let editing = null, held = false;
+function resume() { const d = held && load('draft', null); held = false; if (!d) return newClay(); viewing = null; editing = shelf.find(s => s.id === d.edit) || null; clayTex(d.stage === 'paint'); unpack(d, () => go(d.stage)); }
+function newClay() { viewing = editing = null; held = false; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
 $('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value || 'Vazo'; store('shelf', shelf); } });
 for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -282,8 +285,8 @@ for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
     reset() { if (stage === 'paint') return sure(b, newClay); pushUndo(); lump(); draftSoon(); },
     fire: startFire, spin() { spin = !spin; repanel(); },
     fill() { pushUndo(); px.fillStyle = color; px.fillRect(0, 0, TW, TH); ptex.needsUpdate = true; hint(); draftSoon(); },
-    save: savePot, 'new': newClay, photo, again() { viewing = null; go('paint'); },
-    del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); store('shelf', shelf); newClay(); openShelf(); }); }
+    save: savePot, 'new': resume, photo, again() { editing = viewing; viewing = null; held = false; go('paint'); },
+    del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); store('shelf', shelf); resume(); openShelf(); }); }
   })[b.id]?.();
 });
 function sure(b, f) { if (b.dataset.sure) return f(); const o = b.innerHTML, l = b.title; b.dataset.sure = 1; b.innerHTML = icon('check'); label(b.id, 'Onayla: ' + l); setTimeout(() => { if (b.isConnected) { b.innerHTML = o; label(b.id, l); delete b.dataset.sure; } }, 2500); }
@@ -298,7 +301,8 @@ function startFire() {
   fireT = 0; go('fire'); if (msg) { coins(); toast(msg, 1); Sound.ding(); }
 }
 let draftTimer; // yarım kalan iş sayfa yenilenince de dursun
-function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { try { localStorage.removeItem('comlek.draft'); } catch {} return; } store('draft', { stage, ...pack() }); }, 500); }
+function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { if (held) return; try { localStorage.removeItem('comlek.draft'); } catch {} return; } saveDraft(); }, 500); }
+const saveDraft = () => store('draft', { stage, edit: editing?.id, ...pack() });
 const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85) });
 function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); const im = new Image(); im.onload = () => { px.globalAlpha = 1; px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true; then(); }; im.src = o.paint; }
 function thumb() {
@@ -308,6 +312,7 @@ function thumb() {
   const u = c.toDataURL('image/webp', .85); return u;
 }
 function savePot() {
+  if (editing) { const o = { ...editing, ...pack(), thumb: thumb() }; if (!store('shelf', shelf.map(s => s === editing ? o : s))) return toast('Raf dolu, önce bir vazo sil'); shelf = shelf.map(s => s === editing ? o : s); viewing = o; editing = null; go('view'); return Sound.ding(); }
   const o = { id: Date.now(), name: `Vazo ${prof.count + 1}`, ...pack(), thumb: thumb() };
   if (!store('shelf', [o, ...shelf])) return toast('Raf dolu, önce bir vazo sil');
   shelf.unshift(o); prof.count++; prof.coins += 5; saveProf(); coins(); viewing = o; go('view'); Sound.ding(); toast('+5', 1);
@@ -320,7 +325,7 @@ function openShelf() {
 const closeShelf = () => { $('shelf').hidden = true; $('shelfBtn').focus(); };
 $('shelfBtn').onclick = () => { if (stage !== 'fire') openShelf(); }; $('closeShelf').onclick = closeShelf;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('shelf').hidden) closeShelf(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.id !== 'nm') { e.preventDefault(); if (stage === 'shape' || stage === 'paint') doUndo(); } });
-$('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
+$('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; if ((stage === 'shape' && !fresh) || stage === 'paint') held = saveDraft(); clearTimeout(draftTimer); editing = null; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
 $('amb').onclick = () => setAmb((prof.amb + 1) % AMB.length);
 const sndUI = () => { $('snd').innerHTML = icon(prof.snd ? 'on' : 'off'); label('snd', prof.snd ? 'Sesi kapat' : 'Sesi aç'); };
 let playing = false; const setSnd = on => { if (on !== playing) playing = Sound.toggle(); };
@@ -363,6 +368,6 @@ coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').inner
 // Dokular ve atölye resmi inince başla; açılış ekranı o sırada görünür
 Promise.all([setAmb(prof.amb % AMB.length), ...jobs]).then(() => {
   clayTex(false); const dr = load('draft', null), start = s => { go(s); requestAnimationFrame(t => { frame(t); Splash.ready(); }); AMB.forEach((_, i) => Back.load(i).catch(() => {})); };
-  if (dr) { fresh = false; if (dr.stage === 'paint') clayTex(true); unpack(dr, () => start(dr.stage === 'paint' ? 'paint' : 'shape')); } else start('shape');
+  if (dr) { fresh = false; editing = shelf.find(s => s.id === dr.edit) || null; if (dr.stage === 'paint') clayTex(true); unpack(dr, () => start(dr.stage === 'paint' ? 'paint' : 'shape')); } else start('shape');
 });
 }

@@ -47,5 +47,7 @@ const Splash = (() => {
   }
   size(); dom(); addEventListener('resize', size);
   Promise.all([emu, arc].map(i => i.decode().catch(() => {}))).then(() => requestAnimationFrame(step));
+  // 3B açılamazsa ekran takılı kalmasın
+  addEventListener('error', e => { if (ready || !(e instanceof ErrorEvent)) return; closed = true; v = 1; dom(); el.querySelector('.bar').outerHTML = '<p class="fail">Oyun bu tarayıcıda açılamadı. Tarayıcını güncelleyip tekrar dene.</p>'; });
   return { ready() { ready = true; } };
 })();

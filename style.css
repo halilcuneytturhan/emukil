@@ -60,3 +60,4 @@ header>*{pointer-events:auto}header i{flex:1;pointer-events:none}
 .bar{width:161px;height:3px;border-radius:3px;background:#ffffff1f;overflow:hidden}.bar span{display:block;height:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,#e2a93a,#f0a57c)}
 @media(max-height:560px){#rail{grid-auto-flow:column;top:72px;transform:none}#order{width:64px;height:64px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.fail{position:relative;margin:0;max-width:30ch;text-align:center;color:#f8e9d4}
