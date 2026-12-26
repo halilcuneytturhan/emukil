@@ -37,53 +37,48 @@ lump();
 const cv = $('gl'), rd = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
 rd.shadowMap.enabled = true; rd.shadowMap.type = T.PCFSoftShadowMap; rd.toneMapping = T.ACESFilmicToneMapping; rd.toneMappingExposure = 1.1;
 const sc = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .1, 60);
-const key = new T.DirectionalLight(0xffffff, 2.5); key.position.set(-3.5, 5.5, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 5; key.shadow.bias = -.0006; key.shadow.normalBias = .03;
-Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3.5, bottom: -2.5, near: 1, far: 14 });
-const rim = new T.DirectionalLight(0xffffff, 1.4); rim.position.set(4, 2.5, -2);
-const hemi = new T.HemisphereLight(0xffffff, 0x8a5a3a, 1), fireL = new T.PointLight(0xff6a1a, 0, 9); fireL.position.set(0, .8, 1.8);
-sc.add(key, rim, hemi, fireL);
-const pm = new T.PMREMGenerator(rd);
-function envFor(A) { // parlak sırda yansıyacak pencere ve lambalar
-  const s = new T.Scene(), box = (c, i, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(i), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  s.background = new T.Color(A.wall).multiplyScalar(.5);
-  box(A.key, 7, 3, 5, -6, 3, 4); box(A.fill, 3, 2, 6, 7, 1, 1); box(0xffffff, 3, 6, 3, 0, 8, 0); box(0x9a5a30, .7, 14, 14, 0, -6, 0);
-  const t = pm.fromScene(s, .03).texture; sc.environment?.dispose(); sc.environment = t;
-}
+const key = new T.DirectionalLight(0xffffff, 2.5); key.position.set(-5, 4.4, 3.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4; key.shadow.bias = -.0004; key.shadow.normalBias = .035;
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 16 });
+const rim = new T.DirectionalLight(0xffffff, 1.4); rim.position.set(2.5, 3.2, -4);
+const fireL = new T.PointLight(0xff6a1a, 0, 9); fireL.position.set(0, .8, 1.8);
+sc.add(key, rim, fireL);
+// Yansımalar atölyenin kendi ışık haritasından gelir
+const pm = new T.PMREMGenerator(rd), envs = [];
+function envFor(i) { const e = Back.env(i); if (e) sc.environment = envs[i] ??= pm.fromEquirectangular(e).texture; }
+const TL = new T.TextureLoader(), jobs = [];
+function tex(n, srgb, rx = 1, ry = 1) { let t; jobs.push(new Promise(ok => { t = TL.load(`img/${n}.jpg`, ok, undefined, ok); })); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; }
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 const std = (color, roughness, metalness = 0) => new T.MeshStandardMaterial({ color, roughness, metalness });
+const pbr = (map, nor, rgh, x) => new T.MeshStandardMaterial({ map, normalMap: nor, roughnessMap: rgh, roughness: 1, ...x });
 // masa
-const wc = canvasOf(1024, 256), wx = wc.getContext('2d'); wx.fillStyle = '#9a5b30'; wx.fillRect(0, 0, 1024, 256);
-for (let i = 0; i < 260; i++) { wx.strokeStyle = i % 3 ? '#70401f33' : '#d08a4e2e'; wx.lineWidth = 1 + i % 3; const y = Math.random() * 256; wx.beginPath(); wx.moveTo(0, y); wx.bezierCurveTo(300, y + 9, 700, y - 9, 1024, y); wx.stroke(); }
-for (const y of [62, 128, 194]) { wx.fillStyle = '#42220f'; wx.fillRect(0, y, 1024, 3); }
-const wt = new T.CanvasTexture(wc); wt.colorSpace = T.SRGBColorSpace; wt.wrapS = T.RepeatWrapping; wt.repeat.x = 2;
-const table = new T.Mesh(new T.BoxGeometry(26, .3, 9), new T.MeshStandardMaterial({ map: wt, roughness: .7 })); table.position.set(0, -.85, 2.35); table.receiveShadow = true; sc.add(table);
+const table = new T.Mesh(new T.BoxGeometry(26, .3, 9), pbr(tex('wood', 1, 3.7, 1.28), tex('wood_n', 0, 3.7, 1.28), tex('wood_r', 0, 3.7, 1.28), { color: 0xd8c4b0 })); table.position.set(0, -.85, 2.35); table.receiveShadow = true; sc.add(table);
+// temas gölgesi
+const ag = canvasOf(128, 128), ax = ag.getContext('2d'), gr = ax.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, .95], [.6, .85], [.74, .45], [.88, .12], [1, 0]].forEach(([o, a]) => gr.addColorStop(o, `rgba(12,7,4,${a})`)); ax.fillStyle = gr; ax.fillRect(0, 0, 128, 128);
+const agt = new T.CanvasTexture(ag), blob = (r, y) => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: agt, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.scale.setScalar(r); return m; };
+const baseAO = blob(2.55, -.696); sc.add(baseAO);
 const lathe = (pts, mat) => { const m = new T.Mesh(new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 72), mat); m.castShadow = m.receiveShadow = true; return m; };
-const basin = lathe([[1.15, -.7], [1.55, -.68], [1.72, -.5], [1.8, -.16], [1.86, -.14], [1.9, -.18], [1.8, -.55], [1.6, -.72]], std(0x138f96, .3)); basin.material.side = 2;
-const wheel = new T.Group(), head = lathe([[0, -.6], [.35, -.6], [.35, -.14], [1.38, -.12], [1.42, -.08], [1.42, -.02], [1.38, 0], [0, 0]], std(0xc9cfcd, .38, .55)); wheel.add(head);
-for (const r of [.95, 1.12, 1.29]) { const o = new T.Mesh(new T.TorusGeometry(r, .008, 6, 72), std(0x7d8886, .5)); o.rotation.x = Math.PI / 2; wheel.add(o); }
-for (const [a, r, s] of [[.4, 1.2, .07], [2.3, 1.05, .1], [4.2, 1.28, .05], [5.1, 1.1, .06]]) { const o = new T.Mesh(new T.SphereGeometry(s, 16, 8), std(0x9c5c40, .4)); o.scale.y = .3; o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); wheel.add(o); }
+const basin = lathe([[1.15, -.7], [1.55, -.68], [1.72, -.5], [1.8, -.16], [1.84, -.13], [1.88, -.15], [1.88, -.19], [1.8, -.55], [1.6, -.72]], pbr(tex('basin', 1, 3, 1), null, null, { roughness: .42, side: 2 }));
+const wheel = new T.Group(), head = lathe([[.35, -.6], [.35, -.14], [1.37, -.12], [1.4, -.1], [1.41, -.02], [1.39, 0]], std(0x9a9a96, .38, .9)); wheel.add(head);
+const top = new T.Mesh(new T.CircleGeometry(1.39, 96), pbr(tex('wheel', 1), tex('wheel_n'), null, { roughness: 1, metalness: 1, color: 0xa8a6a2 })); top.material.roughnessMap = top.material.metalnessMap = tex('wheel_m'); top.rotation.x = -Math.PI / 2; top.receiveShadow = true;
+const potAO = blob(1, .004); wheel.add(top, potAO);
 // masadaki aletler
 const props = new T.Group(), jar = lathe([[0, 0], [.34, 0], [.4, .3], [.36, .62], [.4, .68], [.35, .68], [.3, .4]], std(0xf1f5f0, .25)); jar.position.set(2.75, -.7, .1); props.add(jar);
 [[0x1f4fa8, -.12, .2], [0xe8452f, .05, -.15], [0xe0a066, .16, .1]].forEach(([c, x, a]) => { const h = new T.Mesh(new T.CylinderGeometry(.03, .025, 1.15), std(c, .5)); h.position.set(2.75 + x, .2, .1); h.rotation.z = -a; h.castShadow = true; props.add(h); const b = new T.Mesh(new T.ConeGeometry(.055, .22, 10), std(0x3a2419, .9)); b.position.set(2.75 + x + Math.sin(a) * .66, .2 + Math.cos(a) * .66, .1); b.rotation.z = -a; props.add(b); });
-const bowl = lathe([[0, 0], [.3, 0], [.52, .32], [.48, .32], [.28, .06], [0, .06]], std(0x1f4fa8, .25)); bowl.position.set(-2.75, -.7, .2); props.add(bowl);
+const bowl = lathe([[0, 0], [.3, 0], [.52, .32], [.48, .32], [.28, .06], [0, .06]], std(0x1f4fa8, .42)); bowl.position.set(-2.75, -.7, .2); jar.receiveShadow = bowl.receiveShadow = false; const b1 = blob(.62, -.695), b2 = blob(.62, -.695); b1.position.x = 2.75; b1.position.z = .1; b2.position.x = -2.75; b2.position.z = .2; props.add(bowl, b1, b2);
 sc.add(basin, wheel, props);
 
 // --- Vazo --------------------------------------------------------------
 const pc = canvasOf(TW, TH), px = pc.getContext('2d', { willReadFrequently: true }), ptex = new T.CanvasTexture(pc);
 ptex.colorSpace = T.SRGBColorSpace; ptex.wrapS = T.RepeatWrapping; ptex.anisotropy = 8;
+const clayImg = {}; for (const n of ['wet', 'fired']) jobs.push(loadImg(`img/${n}.jpg`).then(i => clayImg[n] = i).catch(() => {}));
 function clayTex(fired) {
-  px.globalAlpha = 1; px.fillStyle = fired ? '#dd9a70' : '#a8674b'; px.fillRect(0, 0, TW, TH);
-  for (let i = 0; i < 420; i++) { // çark izleri
-    px.globalAlpha = .1 + Math.random() * .12; px.fillStyle = Math.random() < .5 ? (fired ? '#b8754e' : '#7d4630') : (fired ? '#f0b88f' : '#c98a68');
-    const w = 60 + Math.random() * 500, x = Math.random() * TW, y = Math.random() * TH, h = 1 + Math.random() * 3; px.fillRect(x, y, w, h); px.fillRect(x - TW, y, w, h);
-  }
-  px.globalAlpha = 1; ptex.needsUpdate = true;
+  const im = clayImg[fired ? 'fired' : 'wet']; px.globalAlpha = 1; px.fillStyle = fired ? '#d08a5f' : '#8a5a42'; px.fillRect(0, 0, TW, TH); if (im) px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true;
 }
-clayTex(false);
-const bc = canvasOf(4, 512), bx = bc.getContext('2d'); for (let y = 0; y < 512; y++) { const v = 128 + 60 * Math.sin(y * .42) + 40 * Math.sin(y * .97 + 1); bx.fillStyle = `rgb(${v},${v},${v})`; bx.fillRect(0, y, 4, 1); }
-const btex = new T.CanvasTexture(bc);
-const outM = new T.MeshPhysicalMaterial({ map: ptex, bumpMap: btex, bumpScale: 1, roughness: .4, emissive: 0xff3c08, emissiveIntensity: 0 });
-const inM = new T.MeshStandardMaterial({ color: 0x9a5c42, roughness: .6, side: 2, emissive: 0xff3c08, emissiveIntensity: 0 });
+const wetN = tex('clay_n'), dryN = tex('dry_n'), wetM = tex('clay_m'), dryM = tex('dry_m');
+// roughnessMap: G pürüz, R yüzeydeki koyulaşma; boya da yivlerde koyulaşır
+const grain = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float kr = texture2D(roughnessMap, vRoughnessMapUv).r; diffuseColor.rgb *= clamp(1.0 + (kr - .86) * 2.6, .45, 1.2);'); }; return m; };
+const outM = grain(new T.MeshPhysicalMaterial({ map: ptex, normalMap: wetN, roughnessMap: wetM, clearcoatNormalMap: wetN, emissive: 0xff3c08, emissiveIntensity: 0 }));
+const inM = grain(new T.MeshStandardMaterial({ normalMap: wetN, roughnessMap: wetM, side: 2, emissive: 0xff3c08, emissiveIntensity: 0 }));
 function grid(rows) {
   const g = new T.BufferGeometry(), n = (rows + 1) * (SEG + 1), idx = [];
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3));
@@ -101,7 +96,7 @@ function fillGrid(g, prof2) {
   for (let i = 0; i < n; i++) {
     const [r, y] = prof2[i], a = prof2[Math.max(0, i - 1)], b = prof2[Math.min(n - 1, i + 1)];
     let nr = b[1] - a[1], ny = a[0] - b[0]; const l = Math.hypot(nr, ny) || 1; nr /= l; ny /= l;
-    for (let j = 0; j <= SEG; j++, k += 3) { P[k] = r * sin[j]; P[k + 1] = y; P[k + 2] = r * cos[j]; M[k] = nr * sin[j]; M[k + 1] = ny; M[k + 2] = nr * cos[j]; }
+    for (let j = 0; j <= SEG; j++, k += 3) { const q = r * (1 + .007 * Math.sin(j / SEG * TAU + y * 1.4) + .004 * Math.sin(j / SEG * TAU * 2 - y * 2.3)); P[k] = q * sin[j]; P[k + 1] = y; P[k + 2] = q * cos[j]; M[k] = nr * sin[j]; M[k + 1] = ny; M[k + 2] = nr * cos[j]; }
   }
   g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
 }
@@ -110,7 +105,7 @@ function build() {
   fillGrid(outG, R.map((r, i) => [r, i / N * Ht]));
   const e = R[N], th = Math.min(.09, e * .5), p = [[e, Ht], [e - th * .12, Ht + .025], [e - th * .5, Ht + .037], [e - th * .88, Ht + .025], [e - th, Ht]];
   for (let i = 5; i < IN; i++) { const t = 1 - (i - 4) / (IN - 5) * .93; p.push([Math.max(.04, radius(t) - .09), t * Ht]); }
-  p.push([0, .07 * Ht]); fillGrid(inG, p); dirty = false;
+  p.push([0, .07 * Ht]); fillGrid(inG, p); potAO.scale.setScalar(R[0] * 1.42); dirty = false;
 }
 // temas halkası ve sipariş çizgisi
 const ring = new T.Mesh(new T.TorusGeometry(1, .012, 8, 72), new T.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: .85 })); ring.rotation.x = Math.PI / 2; ring.visible = false; sc.add(ring);
@@ -140,11 +135,13 @@ function layout() {
   cam.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); cam.lookAt(0, mid, 0);
   cam.setViewOffset(vw, vh, 0, vh / 2 - (TOP + avail / 2), vw, vh); cam.updateMatrixWorld();
   const q = new T.Vector3(radius(.55) * .55, Ht * .55, 0).project(cam); $('hand').style.left = (q.x + 1) / 2 * vw + 'px'; $('hand').style.top = (1 - q.y) / 2 * vh + 'px';
-  Back.draw((1 - new T.Vector3(0, -.7, -2.1).project(cam).y) / 2 * vh);
+  Back.draw(vh / (2 * tan * d), vw / 2, TOP + avail / 2);
 }
+const lit = []; sc.traverse(o => { if (o.material?.isMeshStandardMaterial) lit.push(o.material); });
 function setAmb(i) {
   prof.amb = i; saveProf(); const A = AMB[i]; Back.set(i); $('amb').innerHTML = icon(['sun', 'rain', 'moon'][i]); label('amb', 'Ortam: ' + A.name);
-  key.color.set(A.key); key.intensity = A.k; rim.color.set(A.fill); hemi.color.set(A.fill); hemi.intensity = A.f; envFor(A); Sound.mood(i); layout();
+  const show = () => { if (prof.amb !== i) return; key.color.set(A.key); key.intensity = A.k; rim.color.set(A.fill); rim.intensity = A.f * .9; envFor(i); for (const m of lit) m.envMapIntensity = A.env; layout(); };
+  Sound.mood(i); return Back.load(i).then(show, show);
 }
 
 // --- Boyama ------------------------------------------------------------
@@ -267,8 +264,10 @@ function repanel() { const f = document.activeElement?.id, s = [...$('panel').qu
 function go(s) { stage = s; undo = []; g = null; material(); panel(); draftSoon(); }
 function material() {
   const fired = stage !== 'shape' && !(stage === 'fire' && fireT < .5);
-  outM.roughness = !fired ? .42 : [.92, .45, .22][glaze]; outM.clearcoat = fired ? [0, .35, 1][glaze] : .25; outM.clearcoatRoughness = [.5, .35, .06][glaze]; outM.bumpScale = fired ? .12 : .55;
-  inM.color.set(fired ? 0xcf8c62 : 0x9a5c42); inM.roughness = fired ? .8 : .5;
+  const n = fired ? dryN : wetN, k = fired ? [.75, .5, .4][glaze] : .85;
+  outM.normalMap = outM.clearcoatNormalMap = inM.normalMap = n; outM.roughnessMap = inM.roughnessMap = fired ? dryM : wetM; outM.normalScale.setScalar(k); outM.clearcoatNormalScale.setScalar(fired ? .16 : .8); inM.normalScale.setScalar(.8);
+  outM.roughness = fired ? [1.2, .8, .6][glaze] : .72; outM.clearcoat = fired ? [0, .35, 1][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07][glaze] : .3; outM.needsUpdate = true;
+  inM.color.set(fired ? 0xc98258 : 0x7d4e39); inM.roughness = fired ? 1.15 : .75;
 }
 function newClay() { viewing = null; lump(); clayTex(false); fresh = !prof.count; go('shape'); }
 $('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value || 'Vazo'; store('shelf', shelf); } });
@@ -303,7 +302,7 @@ function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => {
 const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85) });
 function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); const im = new Image(); im.onload = () => { px.globalAlpha = 1; px.drawImage(im, 0, 0, TW, TH); ptex.needsUpdate = true; then(); }; im.src = o.paint; }
 function thumb() {
-  const w = 300, h = 360, c2 = new T.PerspectiveCamera(20, w / h, .1, 50), hide = [table, basin, props, ghost, ring, ...wheel.children.filter(c => c !== pot)], was = hide.map(o => o.visible);
+  const w = 300, h = 360, c2 = new T.PerspectiveCamera(20, w / h, .1, 50), hide = [table, baseAO, basin, props, ghost, ring, ...wheel.children.filter(c => c !== pot)], was = hide.map(o => o.visible);
   hide.forEach(o => o.visible = false); if (dirty) build(); c2.position.set(0, 1.35 + 1.2, 9.2); c2.lookAt(0, 1.4, 0); rd.setPixelRatio(1); rd.setSize(w, h, false); rd.render(sc, c2);
   const c = canvasOf(w, h); c.getContext('2d').drawImage(cv, 0, 0); hide.forEach((o, i) => o.visible = was[i]); layout();
   const u = c.toDataURL('image/webp', .85); return u;
@@ -360,8 +359,10 @@ function frame(now) {
   rd.render(sc, cam);
 }
 addEventListener('resize', layout); document.fonts?.ready.then(layout);
-coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').innerHTML = icon('x'); $('hand').innerHTML = icon('hand'); setAmb(prof.amb % AMB.length);
-const dr = load('draft', null);
-if (dr) { fresh = false; unpack(dr, () => go(dr.stage === 'paint' ? 'paint' : 'shape')); } else go('shape');
-requestAnimationFrame(t => { frame(t); Splash.ready(); });
+coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').innerHTML = icon('x'); $('hand').innerHTML = icon('hand');
+// Dokular ve atölye resmi inince başla; açılış ekranı o sırada görünür
+Promise.all([setAmb(prof.amb % AMB.length), ...jobs]).then(() => {
+  clayTex(false); const dr = load('draft', null), start = s => { go(s); requestAnimationFrame(t => { frame(t); Splash.ready(); }); AMB.forEach((_, i) => Back.load(i).catch(() => {})); };
+  if (dr) { fresh = false; if (dr.stage === 'paint') clayTex(true); unpack(dr, () => start(dr.stage === 'paint' ? 'paint' : 'shape')); } else start('shape');
+});
 }
