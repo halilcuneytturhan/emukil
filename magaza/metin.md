@@ -11,7 +11,10 @@
 | Cihaz | iPhone, iOS 16+ |
 | Gizlilik adresi | https://halilcuneytturhan.github.io/emukil/privacy.html |
 | Destek adresi | https://halilcuneytturhan.github.io/emukil/ |
-| Ekran görüntüleri | `iphone_6.9/` (1320 x 2868) |
+| SKU | `emukil` |
+| Telif (Copyright) | Diğer Emu uygulamalarındakiyle aynı |
+| Ülkeler | AB, Çin, Güney Kore ve Vietnam kapalı (EmuTamir ile aynı) |
+| Ekran görüntüleri | `iphone_6.9/` (1320 x 2868) ve `iphone_6.3/` (1206 x 2622), 8'er kare, adlarındaki sırayla |
 
 **Anahtar kelimeler** (en çok 100 karakter):
 `çömlek,vazo,seramik,kil,çark,boyama,rahatlatıcı,kapadokya,çini,sanat,tasarım,sakin,hobi,el işi`
@@ -23,7 +26,7 @@
 Ellerini kile daldır. Dönen çarkta parmağınla şekil ver, fırınla, boya ve kendi rafına koy.
 
 - Kili yana çek genişlesin, yukarı çek uzasın
-- Fırça, bant ve lale, yıldız, balık gibi motiflerle süsle
+- Fırça, bant ve lale, yıldız, balık gibi motiflerle içini de dışını da süsle
 - Mat, saten ya da parlak sır seç
 - Şafak, yağmur ve gece: üç ayrı atölye havası
 - Siparişteki şekli tuttur, altın kazan, yeni motifler aç

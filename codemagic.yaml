@@ -1,0 +1,44 @@
+# ====================================================================
+# EMUKİL: iOS derlemesi → TestFlight (Codemagic, Mac gerekmez). EmuTamir ve EmuKent ile aynı düzen.
+# App Store incelemesine kendiliğinden GÖNDERİLMEZ.
+#
+# Codemagic'te bir kez:
+#   1. Uygulamayı ekle: GitHub → halilcuneytturhan/emukil.
+#   2. Apple anahtarı zaten kayıtlı: "EmuFit ASC".
+#   3. Code signing identities: com.emukil.app için App Store profilini getir (ad: emukil_appstore).
+# Oyunda reklam, satın alma ve hesap yok; gizli değişken gerekmez.
+# ====================================================================
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: EmuFit ASC
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.emukil.app
+    scripts:
+      - name: Paketler
+        script: npm ci
+      - name: Oyunu derle ve iOS'a eşitle
+        script: npm run ios
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: IPA oluştur
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            --config Release \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$((100 + BUILD_NUMBER)) COMPILER_INDEX_STORE_ENABLE=NO"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
