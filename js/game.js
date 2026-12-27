@@ -96,7 +96,7 @@ function clayTex(fired) {
 const wetN = tex('clay_n'), dryN = tex('dry_n'), wetM = tex('clay_m'), dryM = tex('dry_m');
 // roughnessMap: G pürüz, R yüzeydeki koyulaşma; boya da yivlerde koyulaşır
 const grain = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float kr = texture2D(roughnessMap, vRoughnessMapUv).r; diffuseColor.rgb *= clamp(1.0 + (kr - .86) * 2.6, .45, 1.2);'); }; return m; };
-const outM = grain(new T.MeshPhysicalMaterial({ map: ptex, normalMap: wetN, roughnessMap: wetM, clearcoatNormalMap: wetN, emissive: 0xff3c08, emissiveIntensity: 0 }));
+const outM = grain(new T.MeshPhysicalMaterial({ map: ptex, normalMap: wetN, roughnessMap: wetM, clearcoatNormalMap: wetN, emissive: 0xff3c08, emissiveIntensity: 0, iridescenceIOR: 1.9, iridescenceThicknessRange: [330, 330] }));
 const inM = grain(new T.MeshStandardMaterial({ map: itex, normalMap: wetN, roughnessMap: wetM, side: 2, emissive: 0xff3c08, emissiveIntensity: 0 }));
 function grid(rows) {
   const g = new T.BufferGeometry(), n = (rows + 1) * (SEG + 1), idx = [];
@@ -197,7 +197,8 @@ const MOTIFS = {
   yaprak: { n: 'Yaprak', d: c => { for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, .45); c.quadraticCurveTo(s * .5, .2, s * .38, -.25); c.quadraticCurveTo(0, -.1, 0, .45); c.fill(); } c.beginPath(); c.moveTo(0, .1); c.quadraticCurveTo(.24, -.2, 0, -.48); c.quadraticCurveTo(-.24, -.2, 0, .1); c.fill(); } },
   lale: { n: 'Lale', cost: 25, d: c => { c.beginPath(); c.moveTo(0, .1); c.bezierCurveTo(-.42, .05, -.34, -.3, -.3, -.48); c.quadraticCurveTo(-.17, -.34, -.12, -.2); c.lineTo(0, -.5); c.lineTo(.12, -.2); c.quadraticCurveTo(.17, -.34, .3, -.48); c.bezierCurveTo(.34, -.3, .42, .05, 0, .1); c.fill(); c.lineWidth = .06; c.beginPath(); c.moveTo(0, .05); c.lineTo(0, .5); c.stroke(); for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0, .48); c.quadraticCurveTo(s * .2, .4, s * .36, .12); c.quadraticCurveTo(s * .06, .2, 0, .48); c.fill(); } } },
   yildiz: { n: 'Yıldız', cost: 45, d: c => { poly(c, Array.from({ length: 16 }, (_, i) => { const r = i % 2 ? .31 : .47, a = i * TAU / 16; return [Math.sin(a) * r, Math.cos(a) * r]; })); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#f7f4ea'; c.beginPath(); c.arc(0, 0, .15, 0, 7); c.fill(); } },
-  balik: { n: 'Balık', cost: 70, d: c => { c.beginPath(); c.moveTo(.45, 0); c.quadraticCurveTo(.1, -.36, -.22, 0); c.lineTo(-.46, -.22); c.lineTo(-.4, 0); c.lineTo(-.46, .22); c.lineTo(-.22, 0); c.quadraticCurveTo(.1, .36, .45, 0); c.fill(); c.fillStyle = '#f7f4ea'; c.beginPath(); c.arc(.24, -.05, .045, 0, 7); c.fill(); } }
+  balik: { n: 'Balık', cost: 70, d: c => { c.beginPath(); c.moveTo(.45, 0); c.quadraticCurveTo(.1, -.36, -.22, 0); c.lineTo(-.46, -.22); c.lineTo(-.4, 0); c.lineTo(-.46, .22); c.lineTo(-.22, 0); c.quadraticCurveTo(.1, .36, .45, 0); c.fill(); c.fillStyle = '#f7f4ea'; c.beginPath(); c.arc(.24, -.05, .045, 0, 7); c.fill(); } },
+  ...Usta.motifler // kol: hangi haftalık koleksiyonda
 };
 // Yüzeyde bir birimin dokuda kaç piksel ettiği; böylece çizimler yamulmaz
 const inAt = v => { const p = clamp(v, 0, 1) * IN, i = Math.min(IN - 1, p | 0); return [0, 1].map(k => mix(inP[i][k], inP[i + 1][k], p - i)); };
@@ -298,7 +299,7 @@ let tt; const toast = (s, pay) => { $('toast').textContent = s; $('toast').class
 function label(id, s) { $(id).title = s; $(id).setAttribute('aria-label', s); }
 const btn = (id, ic, name, x = '') => `<button id="${id}" aria-label="${name}" title="${name}" ${x}>${ic}</button>`;
 const press = on => `aria-pressed="${!!on}"`, dot = v => icon('', `<circle cx="12" cy="12" r="${3 + v * 8}" fill="currentColor" stroke="none"/>`);
-const SIZES = [.1, .35, .75], FINGERS = [.12, .4, .9], GLAZE = ['Mat', 'Saten', 'Parlak'], next = (a, v) => a[(a.indexOf(v) + 1) % a.length];
+const SIZES = [.1, .35, .75], FINGERS = [.12, .4, .9], GLAZE = ['Mat', 'Saten', 'Parlak', 'Sedef'], next = (a, v) => a[(a.indexOf(v) + 1) % a.length];
 function hint() { $('hand').hidden = !(stage === 'shape' && fresh); }
 function coins() { $('coins').textContent = prof.coins; $('coins').setAttribute('aria-label', prof.coins + ' altın'); }
 function panel() {
@@ -311,8 +312,8 @@ function panel() {
   }
   if (pa) {
     $('rail').innerHTML = camB + undoB + btn('size', dot(size), 'Boyut') + btn('fill', icon('fill'), 'Hepsini boya') + btn('glaze', icon('g' + glaze), 'Sır: ' + GLAZE[glaze]) + btn('spin', icon(spin ? 'pause' : 'spin'), spin ? 'Çarkı durdur' : 'Çarkı döndür');
-    $('panel').innerHTML = `<div class="strip">${COLORS.map((c, i) => btn('c' + i, '', 'Renk ' + (i + 1), `class="sw" data-c="${c}" style="--c:${c}" ${press(c === color)}`)).join('')}</div>
-      <div class="strip">${btn('t-brush', icon('brush'), 'Fırça', 'data-t="brush" ' + press(tool === 'brush'))}${btn('t-band', icon('band'), 'Bant', 'data-t="band" ' + press(tool === 'band'))}${Object.entries(MOTIFS).map(([k, m]) => btn('t-' + k, '<canvas width="96" height="96"></canvas>' + (locked(k) ? `<em>${m.cost}</em>` : ''), m.n + (locked(k) ? `, ${m.cost} altın` : ''), `class="mo" data-t="${k}" ${press(tool === k)}`)).join('')}</div>
+    $('panel').innerHTML = `<div class="strip">${[...COLORS, ...Usta.renkler()].map((c, i) => btn('c' + i, '', 'Renk ' + (i + 1), `class="sw" data-c="${c}" style="--c:${c}" ${press(c === color)}`)).join('')}</div>
+      <div class="strip">${btn('t-brush', icon('brush'), 'Fırça', 'data-t="brush" ' + press(tool === 'brush'))}${btn('t-band', icon('band'), 'Bant', 'data-t="band" ' + press(tool === 'band'))}${Object.entries(MOTIFS).filter(gorunur).map(([k, m]) => btn('t-' + k, '<canvas width="96" height="96"></canvas>' + (!locked(k) ? '' : m.cost ? `<em>${m.cost}</em>` : `<em>${icon('usta')}</em>`), m.n + (!locked(k) ? '' : m.cost ? `, ${m.cost} altın` : ', Usta Kart'), `class="mo" data-t="${k}" ${press(tool === k)}`)).join('')}</div>
       <div class="act"><span></span>${btn('save', icon('check'), 'Rafa kaldır', 'class="go"')}${btn('reset', icon('reset'), 'Yeni kil')}</div>`;
   }
   if (stage === 'view') { $('rail').innerHTML = camB; $('panel').innerHTML = `<input id="nm" type="text" maxlength="24" aria-label="Vazonun adı"><div class="act"><div>${btn('del', icon('trash'), 'Sil')}${btn('again', icon('brush'), 'Yeniden boya')}</div>${btn('new', icon('plus'), 'Yeni vazo', 'class="go"')}${btn('photo', icon('save'), 'Fotoğrafını indir', 'hidden')}</div>`; $('nm').value = viewing.name; $('photo').hidden = !saver; }
@@ -324,15 +325,17 @@ function drawOrder() { // istenen siluet ve çevresinde puan halkası
   const c = 2 * Math.PI * 38, ok = scored >= 60; $('order').innerHTML = `<svg viewBox="0 0 84 84"><polygon points="${pt.join(' ')}" fill="${ok ? '#f0bb45' : '#e9a07c'}"/><g fill="none" stroke-width="5" transform="rotate(-90 42 42)"><circle cx="42" cy="42" r="38" stroke="#ffffff24"/><circle cx="42" cy="42" r="38" stroke="${ok ? '#f0bb45' : '#fff'}" stroke-linecap="round" stroke-dasharray="${c * scored / 100} ${c}" ${scored ? '' : 'opacity="0"'}/></g></svg>`;
   $('order').setAttribute('aria-label', `${o.who}: ${o.what}. Benzerlik ${scored}, en az 60 gerekli`);
 }
-const locked = k => MOTIFS[k]?.cost && !prof.open.includes(k);
+const locked = k => { const m = MOTIFS[k]; return m && (m.kol !== undefined ? !Usta.acik(m.kol) : m.cost && !prof.open.includes(k) && !Usta.uye()); };
+// Üye açılan koleksiyonları görür; üye olmayan yalnız ilk koleksiyonu kilitli görür
+const gorunur = ([, m]) => m.kol === undefined || (Usta.var && (Usta.uye() ? Usta.acik(m.kol) : m.kol === 0));
 function repanel() { const f = document.activeElement?.id, s = [...$('panel').querySelectorAll('.strip')].map(r => r.scrollLeft); panel(); $('panel').querySelectorAll('.strip').forEach((r, i) => r.scrollLeft = s[i] || 0); if (f) $(f)?.focus({ preventScroll: true }); }
 function go(s) { stage = s; undo = []; g = null; material(); panel(); draftSoon(); }
 function material() {
   const fired = stage !== 'shape' && !(stage === 'fire' && fireT < .5);
-  const n = fired ? dryN : wetN, k = fired ? [.75, .5, .4][glaze] : .85;
+  const n = fired ? dryN : wetN, k = fired ? [.75, .5, .4, .35][glaze] : .85;
   outM.normalMap = outM.clearcoatNormalMap = inM.normalMap = n; outM.roughnessMap = inM.roughnessMap = fired ? dryM : wetM; outM.normalScale.setScalar(k); outM.clearcoatNormalScale.setScalar(fired ? .16 : .8); inM.normalScale.setScalar(.8);
-  outM.roughness = fired ? [1.2, .8, .6][glaze] : .72; outM.clearcoat = fired ? [.001, .35, 1][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07][glaze] : .3; outM.needsUpdate = true;
-  inM.roughness = fired ? [1.15, .75, .42][glaze] : .75;
+  outM.roughness = fired ? [1.2, .8, .6, .5][glaze] : .72; outM.clearcoat = fired ? [.001, .35, 1, .8][glaze] : .5; outM.clearcoatRoughness = fired ? [.5, .4, .07, .12][glaze] : .3; outM.iridescence = fired && glaze === 3 ? 1 : 0; outM.metalness = outM.iridescence * .45; outM.needsUpdate = true;
+  inM.roughness = fired ? [1.15, .75, .42, .36][glaze] : .75;
 }
 // editing: raftan alınıp yeniden boyanan vazo; held: raftan vazo bakılırken bekleyen yarım iş
 let editing = null, held = false;
@@ -341,12 +344,12 @@ function newClay() { viewing = editing = null; held = false; look(1, EL0); lump(
 $('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value.trim() || 'Vazo'; clearTimeout(shelfTimer); shelfTimer = setTimeout(saveShelf, 600); } });
 for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (b.id !== 'save' && b.id !== 'fire') Sound.play('dokun');
-  if (d.t) { if (locked(d.t)) { const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.play('para'); } tool = d.t; return repanel(); }
+  if (d.t) { if (locked(d.t)) { if (MOTIFS[d.t].kol !== undefined) return Usta.ac(); const c = MOTIFS[d.t].cost; if (prof.coins < c) return toast(`${c} gerekli`, 1); prof.coins -= c; prof.open.push(d.t); saveProf(); coins(); Sound.play('para'); } tool = d.t; return repanel(); }
   if (d.c) { color = d.c; return repanel(); }
   ({
     cam() { const i = VIEWS.findIndex(v => Math.abs(v[0] - view.tz) + Math.abs(v[1] - view.te) < .05); look(...VIEWS[(i + 1) % VIEWS.length]); },
     ord() { orderOn = !orderOn; buildGhost(); scored = -1; repanel(); },
-    finger() { finger = next(FINGERS, finger); repanel(); }, size() { size = next(SIZES, size); repanel(); }, glaze() { glaze = (glaze + 1) % 3; material(); draftSoon(); repanel(); },
+    finger() { finger = next(FINGERS, finger); repanel(); }, size() { size = next(SIZES, size); repanel(); }, glaze() { glaze = (glaze + 1) % (Usta.uye() ? 4 : 3); material(); draftSoon(); repanel(); },
     undo: doUndo, smooth() { pushUndo(); for (let k = 0; k < 10; k++) R = R.map((r, i) => i && i < N ? (R[i - 1] + r * 2 + R[i + 1]) / 4 : r); dirty = true; draftSoon(); },
     reset() { if (stage === 'paint') return sure(b, newClay); pushUndo(); lump(); draftSoon(); },
     fire: startFire, spin() { spin = !spin; repanel(); },
@@ -433,7 +436,7 @@ function pace(ms) { // 50 karenin ortancası 60 fps'in altındaysa çözünürl�
 }
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - prev, dt = Math.min(.05, ms / 1000); prev = now;
-  if (!$('shelf').hidden) return; pace(ms);
+  if (!$('shelf').hidden || !$('usta').hidden) return; pace(ms);
   const want = { shape: SPIN, fire: .4, paint: spin ? (tool === 'brush' ? .9 : .45) : 0, view: g || pts.size ? 0 : .35 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / SPIN); rub(dt); moveCam(dt); if (stage === 'shape' && g) knead(dt);
   if (stage === 'fire') {
     const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
@@ -453,6 +456,7 @@ function frame(now) {
 addEventListener('resize', layout);
 cv.addEventListener('webglcontextrestored', () => { envs.length = 0; envFor(prof.amb); rd.shadowMap.needsUpdate = true; });
 $('panel').addEventListener('keydown', e => { if (e.target.id === 'nm' && e.key === 'Enter') e.target.blur(); }); $('panel').addEventListener('focusout', () => scrollTo(0, 0)); document.fonts?.ready.then(layout);
+Usta.kur({ p: prof, kaydet: saveProf, toast, degisti() { if (locked(tool)) tool = 'brush'; if (stage === 'paint') repanel(); } });
 coins(); sndUI(); $('shelfBtn').innerHTML = icon('shelf'); $('closeShelf').innerHTML = icon('x'); document.querySelector('summary').innerHTML = icon('lock'); $('hand').innerHTML = icon('hand');
 // Dokular ve atölye resmi inince başla; açılış ekranı o sırada görünür
 Promise.all([loadShelf(), setAmb(prof.amb % AMB.length), ...jobs, ...AMB.map((_, i) => Back.load(i).catch(() => {}))]).then(async () => {

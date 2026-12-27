@@ -6,7 +6,11 @@
 #   1. Uygulamayı ekle: GitHub → halilcuneytturhan/emukil.
 #   2. Apple anahtarı zaten kayıtlı: "EmuFit ASC".
 #   3. Code signing identities: com.emukil.app için App Store profilini getir (ad: emukil_appstore).
-# Oyunda reklam, satın alma ve hesap yok; gizli değişken gerekmez.
+#   4. Uygulamanın Environment variables sayfasında "emukil_yayin" grubu (Secret):
+#        REVENUECAT_IOS_KEY   RevenueCat → EmuKil iOS herkese açık anahtarı (appl_...)
+#
+# Yapı numarası UTC tarih ve saattir (EmuKent gibi): Codemagic hesabı değişince sayaç 1'e
+# dönüyor, Apple ise küçük numarayı kabul etmiyor.
 # ====================================================================
 workflows:
   ios-testflight:
@@ -18,10 +22,18 @@ workflows:
     environment:
       node: 24
       xcode: latest
+      groups:
+        - emukil_yayin
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.emukil.app
     scripts:
+      - name: Anahtarı denetle
+        script: |
+          case "$(printf '%s' "$REVENUECAT_IOS_KEY" | LC_ALL=C tr -cd 'A-Za-z0-9_')" in
+            appl_*) ;;
+            *) echo "REVENUECAT_IOS_KEY eksik ya da hatalı (appl_ ile başlamalı, sk_ ya da test_ değil)"; exit 1 ;;
+          esac
       - name: Paketler
         script: npm ci
       - name: Oyunu derle ve iOS'a eşitle
@@ -34,7 +46,7 @@ workflows:
             --project ios/App/App.xcodeproj \
             --scheme App \
             --config Release \
-            --archive-xcargs "CURRENT_PROJECT_VERSION=$((100 + BUILD_NUMBER)) COMPILER_INDEX_STORE_ENABLE=NO"
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$(date -u +%Y%m%d%H%M) COMPILER_INDEX_STORE_ENABLE=NO"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

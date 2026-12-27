@@ -6,7 +6,7 @@
 | Ad | EmuKil: Çömlek Atölyesi |
 | Alt başlık | Kile şekil ver, boya, sakla |
 | Kategori | Oyunlar → Sıradan (Casual), Simülasyon |
-| Fiyat | Ücretsiz |
+| Fiyat | Ücretsiz, isteğe bağlı Usta Kart aboneliği |
 | Dil | Türkçe |
 | Cihaz | iPhone, iOS 16+ |
 | Gizlilik adresi | https://halilcuneytturhan.github.io/emukil/privacy.html |
@@ -14,7 +14,7 @@
 | SKU | `emukil` |
 | Telif (Copyright) | Diğer Emu uygulamalarındakiyle aynı |
 | Ülkeler | AB, Çin, Güney Kore ve Vietnam kapalı (EmuTamir ile aynı) |
-| Ekran görüntüleri | `iphone_6.9/` (1320 x 2868) ve `iphone_6.3/` (1206 x 2622), 8'er kare, adlarındaki sırayla |
+| Ekran görüntüleri | `iphone_6.9/` (1320 x 2868) ve `iphone_6.3/` (1206 x 2622), 9'ar kare, adlarındaki sırayla |
 
 **Anahtar kelimeler** (en çok 100 karakter):
 `çömlek,vazo,seramik,kil,çark,boyama,rahatlatıcı,kapadokya,çini,sanat,tasarım,sakin,hobi,el işi`
@@ -32,9 +32,19 @@ Ellerini kile daldır. Dönen çarkta parmağınla şekil ver, fırınla, boya v
 - Siparişteki şekli tuttur, altın kazan, yeni motifler aç
 - Vazonun fotoğrafını kaydet, arkadaşlarınla paylaş
 
-İnternet gerekmez. Hesap yok, reklam yok, veri toplanmaz.
+Hesap yok, reklam yok, internetsiz de oynanır.
 
-**Uygulama gizliliği:** Data Not Collected (veri toplanmıyor).
+ÜCRETSİZ
+Çark, fırın, 14 renk, 7 motif, üç sır, siparişler, üç atölye havası ve sınırsız raf. Lale, yıldız ve balık motifleri oyunda kazandığın altınla açılır.
+
+USTA KART
+İsteğe bağlı abonelik: haftalık, aylık ya da yıllık. İznik'ten Kapadokya'ya 8 koleksiyonda 24 yeni motif ve 32 yeni renk (ilki hemen, sonra her hafta biri açılır), ışıkta renk değiştiren sedef sır ve altın harcamadan açılan motifler.
+Ödeme, onayladığında Apple hesabından alınır. Dönem bitmeden en az 24 saat önce iptal edilmezse abonelik aynı fiyattan yenilenir. App Store hesabındaki Abonelikler'den yönetir, iptal edersin. Abonelik biterse yaptığın vazolar sende kalır.
+
+Gizlilik: https://halilcuneytturhan.github.io/emukil/privacy.html
+Şartlar: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+
+**Uygulama gizliliği:** Purchase History (RevenueCat). Amaç: App Functionality. Kimliğe bağlı: Hayır. Takip: Hayır.
 
 **Yaş derecelendirmesi:** Bütün sorulara "Hayır / None".
 
@@ -42,4 +52,19 @@ Ellerini kile daldır. Dönen çarkta parmağınla şekil ver, fırınla, boya v
 
 **İnceleme notu (İngilizce yapıştır):**
 
-> EmuKil is a fully offline pottery game. No login is needed. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet. The app collects no data.
+> EmuKil is a pottery game that works offline. No login is needed. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet. The optional subscription "Usta Kart" is opened from the crown button (top right): it unlocks 8 pattern collections (24 patterns, 32 colours; the first immediately, then one each week), a pearl glaze, and the three coin patterns. Restore and manage links are on the same page. Coins are earned only by playing and are never sold. There are no ads and no tracking. Purchases are verified with RevenueCat using an anonymous ID.
+
+## Abonelik kurulumu
+
+1. App Store Connect → Subscriptions: grup **Usta Kart**, üç ürün, hepsi Level 1. Oyun fiyatı mağazadan okur.
+
+   | Ürün kimliği | Görünen ad | Süre | Türkiye fiyatı |
+   |---|---|---|---|
+   | `emukil_usta_weekly` | Usta Kart Haftalık | 1 hafta | ₺29,99 |
+   | `emukil_usta_monthly` | Usta Kart Aylık | 1 ay | ₺109,99 |
+   | `emukil_usta_yearly` | Usta Kart Yıllık | 1 yıl | ₺899,99 |
+
+   Açıklama (hepsi): `8 koleksiyon, 32 renk ve sedef sır`. İnceleme görseli: `magaza/abonelik_inceleme.png`.
+2. RevenueCat: iOS uygulaması `com.emukil.app`, entitlement kimliği **`usta`**, üç ürün de ona bağlı.
+3. RevenueCat → Offerings: geçerli (current) teklifte **Weekly**, **Monthly** ve **Annual** paketleri.
+4. `appl_` ile başlayan anahtar Codemagic'te `emukil_yayin` grubuna `REVENUECAT_IOS_KEY` adıyla girilir.

@@ -7,15 +7,16 @@
     "three": "esbuild araclar/three-giris.js --bundle --minify --format=iife --global-name=THREE --target=safari15 --legal-comments=inline --outfile=lib/three.kil.js",
     "derle": "node araclar/derle.mjs",
     "ios": "npm run derle && cap sync ios",
-    "magaza": "node araclar/magaza.cjs 6.9 && node araclar/magaza.cjs 6.3",
-    "test": "node araclar/test.cjs sekil 8401 && node araclar/test.cjs boya 8402 && node araclar/test.cjs raf 8403 && node araclar/test.cjs kamera 8404 && node araclar/test.cjs ic 8405"
+    "magaza": "node araclar/magaza.cjs 6.9 && node araclar/magaza.cjs 6.9 8501 abonelik && node araclar/magaza.cjs 6.3",
+    "test": "node araclar/test.cjs sekil 8401 && node araclar/test.cjs boya 8402 && node araclar/test.cjs raf 8403 && node araclar/test.cjs kamera 8404 && node araclar/test.cjs ic 8405 && node araclar/test.cjs usta 8406"
   },
   "dependencies": {
     "@capacitor/cli": "9.2.1",
     "@capacitor/core": "9.2.1",
     "@capacitor/filesystem": "9.0.0",
     "@capacitor/ios": "9.2.1",
-    "@capacitor/share": "9.0.3"
+    "@capacitor/share": "9.0.3",
+    "@revenuecat/purchases-capacitor": "15.5.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

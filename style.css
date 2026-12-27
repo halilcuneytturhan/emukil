@@ -67,3 +67,13 @@ header>*{pointer-events:auto}header i{flex:1;pointer-events:none}
 .fail{position:relative;margin:0;max-width:30ch;text-align:center;color:#f8e9d4}
 details{justify-self:center;max-width:44ch;margin-top:26px;text-align:center;color:var(--soft);font-size:15px}
 summary{display:grid;place-items:center;width:46px;height:46px;margin:auto;border-radius:50%;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+#ustaBtn{color:var(--gold)}#ustaBtn.var{background:var(--gold);color:#3b2600}
+.mo em svg{width:14px;height:18px;margin:0 -1px}
+#usta{position:fixed;inset:0;background:#08282ffa;overflow:auto;-webkit-overflow-scrolling:touch}#usta .in{max-width:560px}#ustaKapat{justify-self:end;position:sticky;top:calc(14px + var(--st));z-index:1}
+#ustaIc{display:grid;gap:16px;padding-bottom:20px}#ustaIc h1,#ustaIc p,#ustaIc ul{margin:0}#ustaIc h1{font-size:34px;line-height:1;font-weight:700;margin-top:-34px}#ustaIc .alt{color:var(--gold);font-size:18px;margin-top:-8px}
+#ustaIc ul{padding:0;list-style:none;display:grid;gap:10px}#ustaIc li{display:grid;grid-template-columns:24px 1fr;gap:11px;align-items:center}#ustaIc li svg{color:var(--gold)}
+.paketler{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.paketler button{width:auto;height:auto;border-radius:18px;padding:13px 4px;gap:3px;background:#0f3d49}.paketler span{font-size:18px;font-weight:700}.paketler small{font-size:13px;color:var(--soft)}.paketler [aria-pressed=true] small{color:#2f626c}
+#ustaIc .al{width:100%;height:56px;border-radius:28px;background:var(--clay);color:#fff;font-size:19px;font-weight:700}
+#ustaIc .kucuk{font-size:13px;line-height:1.45;color:var(--soft)}#ustaIc .durum{text-align:center;padding:14px 0 0;color:var(--soft)}
+.kollar{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.kol{padding:11px 12px 9px;border-radius:18px;background:#0f3d49;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:7px 6px}.kol b{font-size:15px}.kol small{font-size:12px;white-space:nowrap;color:var(--soft)}.kol.acik small{color:var(--gold)}.kol div{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.kol canvas{width:100%;aspect-ratio:1;border-radius:11px;background:#d9a27c}
+.baglar{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 20px}.baglar a,.yazi{width:auto!important;height:44px;display:inline-grid;place-items:center;background:none!important;border-radius:8px;color:var(--soft);font-size:15px;text-decoration:underline;text-underline-offset:3px;justify-self:center}

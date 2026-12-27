@@ -9,7 +9,7 @@
 <body>
 <canvas id="bg" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="gl" tabindex="0" aria-label="Çark. Kili yana sürükleyince genişler ya da daralır, yukarı sürükleyince uzar. Klavyede yukarı ve aşağı ok yer seçer, sağ genişletir, sol daraltır, Shift ile yukarı ve aşağı boyu değiştirir."></canvas>
-<header><span id="coins" role="img">0</span><i></i><button id="amb"></button><button id="snd"></button><button id="shelfBtn" aria-label="Raf" title="Raf"></button></header>
+<header><span id="coins" role="img">0</span><i></i><button id="amb"></button><button id="snd"></button><button id="shelfBtn" aria-label="Raf" title="Raf"></button><button id="ustaBtn" aria-label="Usta Kart" title="Usta Kart" hidden></button></header>
 <div id="hand" aria-hidden="true" hidden></div>
 <div id="order" role="img" hidden></div>
 <div id="heat" hidden>20°</div>
@@ -17,7 +17,8 @@
 <section id="panel" aria-label="Boya ve adımlar"></section>
 <div id="shelf" role="dialog" aria-modal="true" aria-label="Raf" hidden><div class="in">
   <button id="closeShelf" aria-label="Kapat" title="Kapat"></button><div id="items"></div>
-  <details><summary aria-label="Gizlilik" title="Gizlilik"></summary><p>EmuKil hiçbir kişisel veri toplamaz, reklam göstermez. Vazoların yalnızca bu cihazda durur; uygulamayı silersen onlar da silinir.</p></details></div></div>
+  <details><summary aria-label="Gizlilik" title="Gizlilik"></summary><p>EmuKil hesap istemez, reklam göstermez. Vazoların yalnızca bu cihazda durur; uygulamayı silersen onlar da silinir. iPhone uygulamasında aboneliğin geçerli olup olmadığı, adın sorulmadan RevenueCat ile doğrulanır.</p></details></div></div>
+<div id="usta" role="dialog" aria-modal="true" aria-label="Usta Kart" hidden><div class="in"><button id="ustaKapat" aria-label="Kapat" title="Kapat"></button><div id="ustaIc"></div></div></div>
 <div id="toast" role="status"></div>
 <div id="splash" role="img" aria-label="EmuKil"><canvas></canvas><div class="logo"><div class="mark"><img class="emu" src="img/emu.webp" alt=""><img class="arc" src="img/arc.webp" alt=""><p><i></i><b>K</b><b>İ</b><b>L</b><i></i></p></div><div class="bar"><span></span></div></div></div>
 <script src="js/splash.js"></script>
@@ -25,5 +26,6 @@
 <script src="js/icons.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/usta.js"></script>
 <script src="js/game.js"></script>
 </body></html>

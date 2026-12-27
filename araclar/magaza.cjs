@@ -1,5 +1,5 @@
 // App Store afişleri: oyunu gerçek düğmeleriyle oynar, ekranı çeker, üstüne başlık ve çini bant koyar.
-// node araclar/magaza.cjs 6.9|6.3 [port] [yalnız şu kareler: 01,04]  (playwright gerekir) → magaza/iphone_<ekran>/
+// node araclar/magaza.cjs 6.9|6.3 [port] [yalnız şu kareler: 01,04,abonelik]  (playwright gerekir) → magaza/iphone_<ekran>/
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ekran = process.argv[2] || '6.9', port = +(process.argv[3] || 8500), yalniz = process.argv[4]?.split(',');
 const [W, H] = { 6.9: [440, 956], 6.3: [402, 874] }[ekran], UST = Math.round(H * .2), BANT = Math.round(W / 11), OH = H - UST - BANT;
@@ -34,6 +34,8 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
   const sayfa = async dpr => {
     const cx = await b.newContext({ viewport: { width: W, height: OH }, deviceScaleFactor: dpr, isMobile: true, hasTouch: true }), p = await cx.newPage(); p.setDefaultTimeout(90000);
     p.on('pageerror', e => { console.log('SAYFA HATASI', e.message); process.exitCode = 1; });
+    // iPhone uygulamasındaki gibi mağaza bağlı görünür
+    await p.addInitScript(() => { window.Yerel = { paylas() {}, magaza: { basla() {}, paketler: async () => [{ sure: 'yil', fiyat: '₺899,99', aylik: '₺74,99' }, { sure: 'ay', fiyat: '₺109,99' }, { sure: 'hafta', fiyat: '₺29,99' }] } }; });
     // Oyun saati kare sayısından yürür; yavaş makinede de hareketler aynı sayıda karede biter
     await p.addInitScript(() => { const r = requestAnimationFrame.bind(window), t0 = performance.now(); let t = t0; r(function s() { t += 50; r(s); }); window.requestAnimationFrame = f => r(() => f(t)); performance.now = () => t; });
     return p;
@@ -98,6 +100,11 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
       const st = await p.evaluate(() => new Promise(r => { const q = indexedDB.open('emukil', 1); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('shelf'); g.onsuccess = () => r(g.result); }; }));
       const p3 = await sayfa(3); await ac(p3, null); await p3.evaluate(s => new Promise(r => { const q = indexedDB.open('emukil', 1); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(s, 'shelf'); t.oncomplete = r; }; }), st);
       await ac(p3, null); await bas(p3, '#shelfBtn'); await p3.evaluate(() => document.activeElement.blur()); await p3.waitForTimeout(500); const r = (await p3.screenshot()).toString('base64'); await p.context().close(); await p3.context().close(); return r;
+    }],
+    ['09_usta', 'deniz', 'Usta Kart ile', '24 yeni desen', async () => { // abonelik içeriği: üyelik bütün koleksiyonları açacak kadar eski
+      const uye = { usta: true, usta0: Date.now() - 400 * 864e5 }, v = kil(2.1, [.5, .8, 1.02, 1, .74, .46, .4, .54]), t = { stage: 'paint', R: v.R, Ht: v.Ht, glaze: 3, paint: null }, p = await sayfa(3); await ac(p, t, uye);
+      await boya(p, v, [['fill', 12], ['band', 0, .06, 0], ['karanfil', 3, .35, 2], ['band', 0, .56, 0], ['cintemani', 0, .67, 0], ['band', 3, .77, 0], ['sumbul', 1, .87, 0]]);
+      await bas(p, '#t-karanfil'); await kare(p, 10); await p.waitForTimeout(300); const r = await cek(p); await p.context().close(); return r;
     }]
   ];
   // Zemin, ikinci satır rengi
@@ -116,6 +123,10 @@ h1{position:absolute;inset:0 0 auto;height:${UST}px;padding-top:${W * .035}px;di
     await p.evaluate(async W => { await document.fonts.load('800 40px B'); const h = document.querySelector('h1'), en = Math.max(...[...h.children].map(e => e.getBoundingClientRect().width)); if (en > W * .9) h.style.fontSize = parseFloat(getComputedStyle(h).fontSize) * W * .9 / en + 'px'; await document.images[0].decode(); }, W);
     await p.screenshot({ path: path.join(cikti, ad + '.jpg'), type: 'jpeg', quality: 93 }); await p.context().close(); console.log(ekran, ad);
   };
+  if (yalniz?.includes('abonelik')) { // App Store Connect'teki abonelik inceleme görseli
+    const p = await sayfa(3); await p.setViewportSize({ width: W, height: H }); await ac(p, null);
+    await bas(p, '#ustaBtn'); await p.waitForSelector('.paketler'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(400); await p.screenshot({ path: path.join(D, 'magaza', 'abonelik_inceleme.png') }); await p.context().close(); console.log('abonelik görseli');
+  }
   for (const [ad, renk, s1, s2, f] of KARELER) if (!yalniz || yalniz.includes(ad.slice(0, 2))) await afis(ad, renk, s1, s2, await f());
   await b.close(); sunucu.close();
 })().catch(e => { console.log('ÇÖKTÜ', e.message); process.exit(1); });

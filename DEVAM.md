@@ -9,14 +9,17 @@ Son güncelleme: 27 Aralık 2026. Kurallar `CLAUDE.md`'de.
 - Codemagic hattı (`codemagic.yaml`) yazıldı; henüz çalıştırılmadı.
 - `npm test` hata bulunca artık başarısız sayılıyor; iç boyama bölümü eklendi.
 
+- Usta Kart aboneliği (27 Aralık 2026): 8 haftalık koleksiyon (24 motif, 32 renk), sedef sır, altınlı motifler. RevenueCat hakkı `usta`; fiyatlar EmuTamir ile aynı (₺29,99 / ₺109,99 / ₺899,99). Kurulum tablosu `magaza/metin.md`'de. Ücretsiz bir özellik kilitlenmedi.
+- Database gerekmiyor: vazolar cihazda (IndexedDB) durur, hesap yok.
+- `com.emukil.app` kimliği ve App Store Connect kaydı (EmuKil: Çömlek Atölyesi) açıldı.
+
 ## Kalan (sırayla)
-1. developer.apple.com → Identifiers → `com.emukil.app` (ek yetenek gerekmez).
-2. App Store Connect → Apps → + → New App: ad, dil, SKU `magaza/metin.md`'de.
-3. Codemagic → uygulamayı ekle, `com.emukil.app` profilini getir, *iOS TestFlight*'ı başlat.
-4. GitHub → Settings → Pages → `main` / `docs` açık mı bak; gizlilik ve destek adresleri oradan açılır.
-5. Mağaza sayfası: `magaza/metin.md` ve afişler. App Privacy: veri toplanmıyor. Yaş: 4+.
-6. TestFlight'tan iPhone'da dene: akıcılık, ısınma, ses, fotoğraf kaydetme.
-7. Kullanıcının onayıyla incelemeye gönder. Apple ilk gönderimde ekran kaydı isteyebilir (EmuFit'te oldu).
+1. App Store Connect: "Usta Kart" grubu, üç abonelik. RevenueCat: uygulama, hak, teklif.
+2. Codemagic: uygulamayı ekle, `com.emukil.app` profili, `emukil_yayin` grubunda `REVENUECAT_IOS_KEY`, *iOS TestFlight*.
+3. Dalı `main`'e al: gizlilik ve destek sayfaları (GitHub Pages, `main` / `docs`) oradan yayınlanır, eski metin "veri toplanmaz" diyor.
+4. Mağaza sayfası: `magaza/metin.md` ve afişler; App Privacy: Purchase History.
+5. TestFlight'tan iPhone'da dene: akıcılık, ısınma, ses, fotoğraf kaydetme, satın alma.
+6. Kullanıcının onayıyla incelemeye gönder; abonelikler aynı gönderime eklenir. Apple ekran kaydı isteyebilir (EmuFit'te oldu).
 
 ## Denenmedi
-Gerçek iPhone; imzalı derleme.
+Gerçek iPhone; imzalı derleme; gerçek satın alma (tarayıcı testinde mağaza örnektir).

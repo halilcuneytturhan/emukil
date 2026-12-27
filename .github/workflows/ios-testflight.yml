@@ -41,7 +41,10 @@ jobs:
           node-version: 24
 
       - name: Oyunu derle
+        env:
+          REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
         run: |
+          [ -n "$REVENUECAT_IOS_KEY" ] || { echo "::error::REVENUECAT_IOS_KEY secret'ı eksik"; exit 1; }
           npm ci
           npm run ios
 
