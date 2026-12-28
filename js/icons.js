@@ -24,6 +24,7 @@ const icon = (() => {
     g2: '<circle cx="11" cy="13" r="7"/><path d="M7.5 13A3.5 3.5 0 0 1 11 9.5M19 2.5v5M16.5 5h5"/>',
     g3: '<circle cx="12" cy="12" r="7.5"/><path d="M7 9.5c3 2.5 7-2 10 .5M5.5 14c4 2.5 8-2 13 0"/>',
     usta: '<path d="M4 8.5 8 12l4-6.5 4 6.5 4-3.5-1.5 9h-13zM6 20.5h12"/>',
+    soru: '<path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.1-1.5 2.3M12 18.3v.2"/>', play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>', ev: '<path d="M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10M10 19.5v-5h4v5"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
     save: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/>',

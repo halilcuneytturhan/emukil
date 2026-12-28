@@ -44,8 +44,8 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
     if (p.url() === 'about:blank') await p.goto(`http://localhost:${port}/font/OFL.txt`);
     // Sayfa kapanırken eski taslağı yazmasın diye kayıt boş bir sayfadan yazılır
     else await p.goto(`http://localhost:${port}/font/OFL.txt`);
-    await p.evaluate(([d, f]) => { d ? localStorage['comlek.draft'] = JSON.stringify(d) : localStorage.removeItem('comlek.draft'); localStorage['comlek.prof'] = JSON.stringify(f); }, [taslak, { ...TAM, ...prof }]);
-    await p.goto(`http://localhost:${port}/`); await p.waitForSelector('#splash', { state: 'detached' });
+    await p.evaluate(([d, f]) => { d ? localStorage['comlek.draft'] = JSON.stringify(d) : localStorage.removeItem('comlek.draft'); localStorage['comlek.prof'] = JSON.stringify(f); localStorage['comlek.reh'] = '{"shape":1,"paint":1,"view":1}'; }, [taslak, { ...TAM, ...prof }]);
+    await p.goto(`http://localhost:${port}/`); await p.waitForSelector('#splash', { state: 'detached' }); await p.$eval('#oyna', e => e.click()); await p.waitForSelector('#ev', { state: 'hidden' }); await p.waitForFunction(() => !document.getElementById('perde').className); await p.waitForTimeout(300);
   };
   const bas = (p, s) => p.$eval(s, e => e.click());
   const kare = (p, n) => p.evaluate(n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f(); }), n);

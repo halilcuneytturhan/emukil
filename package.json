@@ -8,7 +8,7 @@
     "derle": "node araclar/derle.mjs",
     "ios": "npm run derle && cap sync ios",
     "magaza": "node araclar/magaza.cjs 6.9 && node araclar/magaza.cjs 6.9 8501 abonelik && node araclar/magaza.cjs 6.3",
-    "test": "node araclar/test.cjs sekil 8401 && node araclar/test.cjs boya 8402 && node araclar/test.cjs raf 8403 && node araclar/test.cjs kamera 8404 && node araclar/test.cjs ic 8405 && node araclar/test.cjs usta 8406"
+    "test": "node araclar/test.cjs ev 8407 && node araclar/test.cjs rehber 8408 && node araclar/test.cjs sekil 8401 && node araclar/test.cjs boya 8402 && node araclar/test.cjs raf 8403 && node araclar/test.cjs kamera 8404 && node araclar/test.cjs ic 8405 && node araclar/test.cjs usta 8406"
   },
   "dependencies": {
     "@capacitor/cli": "9.2.1",

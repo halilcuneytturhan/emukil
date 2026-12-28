@@ -42,7 +42,7 @@ const curOrder = () => ORDERS[prof.order % ORDERS.length];
 // --- Durum -------------------------------------------------------------
 let stage = 'shape', R = [], Ht = .95, orderOn = false, tool = 'brush', color = '#1f4fa8', size = .35, finger = .4, glaze = 1, spin = true;
 let undo = [], viewing = null, dirty = true, fireT = 0, cursorT = .5, scored = 0, fresh = true;
-const lump = () => { Ht = .95; R = Array.from({ length: N + 1 }, (_, i) => .74 - .1 * (i / N) ** 3 - .05 * (1 - i / N) ** 6); dirty = true; };
+const lumpR = i => .74 - .1 * (i / N) ** 3 - .05 * (1 - i / N) ** 6, lump = () => { Ht = .95; R = Array.from({ length: N + 1 }, (_, i) => lumpR(i)); dirty = true; };
 lump();
 
 // --- 3B sahne ----------------------------------------------------------
@@ -152,7 +152,7 @@ const RATIOS = [2, 1.6, 1.3, 1]; let q = clamp(load('q', 0) | 0, 0, 3);
 const ratio = () => Math.min(devicePixelRatio || 1, RATIOS[q]);
 function handAt() { const p = new T.Vector3(radius(.55) * .55, Ht * .55, 0).project(cam); $('hand').style.left = (p.x + 1) / 2 * vw + 'px'; $('hand').style.top = (1 - p.y) / 2 * vh + 'px'; }
 function layout(force) {
-  const TOP = document.querySelector('header').offsetHeight + 4, p = $('panel').offsetHeight || ph, now = [innerWidth, innerHeight, p, TOP, devicePixelRatio].join();
+  const ev = stage === 'ev', TOP = ev ? $('ev').querySelector('.mark').getBoundingClientRect().bottom : document.querySelector('header').offsetHeight + 4, p = ev ? innerHeight - $('ev').lastElementChild.getBoundingClientRect().top : $('panel').offsetHeight || ph, now = [innerWidth, innerHeight, p, TOP, devicePixelRatio].join();
   if (force !== true && now === laid) return handAt(); laid = now;
   vw = innerWidth; vh = innerHeight; ph = p; const avail = Math.max(160, vh - p - TOP);
   rd.setPixelRatio(ratio()); rd.setSize(vw, vh, false); cam.aspect = vw / vh;
@@ -304,7 +304,8 @@ function hint() { $('hand').hidden = !(stage === 'shape' && fresh); }
 function coins() { $('coins').textContent = prof.coins; $('coins').setAttribute('aria-label', prof.coins + ' altın'); }
 function panel() {
   const sh = stage === 'shape', pa = stage === 'paint';
-  $('order').hidden = !(sh && orderOn); ghost.visible = sh && orderOn; $('heat').hidden = stage !== 'fire'; $('panel').hidden = stage === 'fire'; $('rail').hidden = stage === 'fire';
+  const ev = stage === 'ev'; $('ev').hidden = !ev; document.querySelector('header').hidden = ev; $('evBtn').hidden = ev || stage === 'fire'; if (ev) evCiz();
+  $('order').hidden = !(sh && orderOn); ghost.visible = sh && orderOn; $('heat').hidden = stage !== 'fire'; $('panel').hidden = $('rail').hidden = ev || stage === 'fire';
   const camB = btn('cam', icon('eye'), 'Bakış: önden, yakından, içeriden'), undoB = btn('undo', icon('undo'), 'Geri al');
   if (sh) {
     $('rail').innerHTML = camB + undoB + btn('smooth', icon('smooth'), 'Yüzeyi düzelt') + btn('finger', dot(finger), 'Parmak genişliği');
@@ -329,7 +330,7 @@ const locked = k => { const m = MOTIFS[k]; return m && (m.kol !== undefined ? !U
 // Üye açılan koleksiyonları görür; üye olmayan yalnız ilk koleksiyonu kilitli görür
 const gorunur = ([, m]) => m.kol === undefined || (Usta.var && (Usta.uye() ? Usta.acik(m.kol) : m.kol === 0));
 function repanel() { const f = document.activeElement?.id, s = [...$('panel').querySelectorAll('.strip')].map(r => r.scrollLeft); panel(); $('panel').querySelectorAll('.strip').forEach((r, i) => r.scrollLeft = s[i] || 0); if (f) $(f)?.focus({ preventScroll: true }); }
-function go(s) { stage = s; undo = []; g = null; material(); panel(); draftSoon(); }
+function go(s) { stage = s; undo = []; g = null; material(); panel(); draftSoon(); if (!gecis) rehber(); }
 function material() {
   const fired = stage !== 'shape' && !(stage === 'fire' && fireT < .5);
   const n = fired ? dryN : wetN, k = fired ? [.75, .5, .4, .35][glaze] : .85;
@@ -339,7 +340,51 @@ function material() {
 }
 // editing: raftan alınıp yeniden boyanan vazo; held: raftan vazo bakılırken bekleyen yarım iş
 let editing = null, held = false;
-function resume() { const d = held && load('draft', null); held = false; if (!d) return newClay(); viewing = null; editing = shelf.find(s => s.id === d.edit) || null; clayTex(d.stage === 'paint'); unpack(d, () => go(d.stage)); }
+function resume() { const d = held && (taslak || load('draft', null)); held = false; taslak = null; if (!d) return newClay(); viewing = null; editing = shelf.find(s => s.id === d.edit) || null; clayTex(d.stage === 'paint'); unpack(d, () => go(d.stage)); }
+// --- Ana sayfa ---------------------------------------------------------
+// Açılıştan sonra gelir: çarkta raftaki son vazo (raf boşsa örnek vazo) döner. taslak: devam edilecek yarım iş
+let taslak = null, gecis = false, sirim = 1;
+const bos = d => !d || (d.stage === 'shape' && d.Ht === .95 && d.R.every((r, i) => Math.abs(r - lumpR(i)) < .002)); // el değmemiş kil yarım iş sayılmaz
+const silTaslak = () => { clearTimeout(draftTimer); try { localStorage.removeItem('comlek.draft'); } catch {} };
+function ornek() {
+  const eski = [tool, color, size]; Ht = 2.15; R = Array.from({ length: N + 1 }, (_, i) => curve([.46, .7, .96, 1, .78, .48, .38, .52], i / N)); glaze = 2; clayTex(true);
+  px.fillStyle = '#f7f4ea'; px.fillRect(0, 0, TW, TH);
+  for (const [t, c, y, s] of [['band', '#1f4fa8', .05, .1], ['zikzak', '#17a3a8', .14, .08], ['band', '#e8452f', .22, 0], ['lale', '#1f4fa8', .4, .5], ['band', '#e8452f', .58, 0], ['nokta', '#17a3a8', .65, .02], ['band', '#1f4fa8', .72, .02], ['yaprak', '#1f4fa8', .84, .06], ['band', '#e8452f', .97, .04]]) { tool = t; color = c; size = s; stampRing(y); }
+  ptex.needsUpdate = true; dirty = true; [tool, color, size] = eski;
+}
+function evGoster() {
+  if (bos(taslak)) { taslak = null; silTaslak(); } clearTimeout(draftTimer); sirim = glaze; g = pinch = null; pts.clear(); held = false; viewing = editing = null; look(1, EL0); view.z = 1; view.e = EL0;
+  return new Promise(ok => { const son = () => { go('ev'); ok(); }; shelf[0] ? unpack(shelf[0], son) : (ornek(), son()); });
+}
+function evAc() {
+  if (stage === 'fire' || stage === 'ev') return;
+  if (stage === 'view') { taslak = held ? taslak || load('draft', null) : null; if (!taslak) silTaslak(); } else store('draft', taslak = { stage, edit: editing?.id, ...pack() });
+  return evGoster();
+}
+function basla() {
+  const d = taslak; taslak = null; if (!d) { glaze = sirim; newClay(); return; }
+  fresh = false; viewing = null; editing = shelf.find(s => s.id === d.edit) || null; clayTex(d.stage === 'paint'); return new Promise(ok => unpack(d, () => { go(d.stage === 'paint' ? 'paint' : 'shape'); ok(); }));
+}
+// Sahne perde kapalıyken değişir; kamera sıçraması görünmez
+async function perde(f) {
+  if (gecis) return; gecis = true; $('perde').className = 'on'; await new Promise(r => setTimeout(r, calm ? 0 : 190));
+  try { await f(); } finally { requestAnimationFrame(() => requestAnimationFrame(() => { $('perde').className = ''; gecis = false; rehber(); })); }
+}
+// Rehber sahne yerleştikten sonra açılır
+const rehber = () => { const s = stage; if (s !== 'ev' && s !== 'fire') setTimeout(() => { if (stage === s && !gecis && !g && $('shelf').hidden && $('usta').hidden) Rehber.basla(s); }, 350); };
+Rehber.kur(() => { // kilin ekrandaki yeri
+  const at = (x, y) => { const p = new T.Vector3(x, y, 0).project(cam); return [(p.x + 1) / 2 * vw, (1 - p.y) / 2 * vh]; }, r = Math.max(...R) + .14, [x0, y0] = at(-r, Ht + .2), [x1, y1] = at(r, -.12); return [x0, y0, x1, y1];
+});
+$('evYardim').innerHTML = icon('soru'); $('evYardim').onclick = () => { Rehber.sifirla(); $('oyna').click(); };
+function evCiz() {
+  $('oyna').innerHTML = icon('play') + (taslak ? 'Devam et' : 'Oyna'); $('evNot').textContent = taslak ? taslak.stage === 'paint' ? 'Vazon boyanmayı bekliyor' : 'Kilin çarkta bekliyor' : ''; $('evNot').hidden = !taslak;
+  const b = (id, ic, ad, s = '') => { $(id).innerHTML = icon(ic) + `<span>${ad}</span>` + (s ? `<em>${s}</em>` : ''); };
+  b('evRaf', 'shelf', 'Raf', shelf.length); b('evUsta', 'usta', 'Usta Kart'); $('evUsta').hidden = !Usta.var; b('evAmb', ['sun', 'rain', 'moon'][prof.amb], AMB[prof.amb].name); $('evAmb').setAttribute('aria-label', 'Ortam: ' + AMB[prof.amb].name);
+  b('evSes', prof.snd ? 'on' : 'off', prof.snd ? 'Ses açık' : 'Ses kapalı');
+}
+$('evBtn').innerHTML = icon('ev'); $('evBtn').onclick = () => { Sound.play('dokun'); perde(evAc); }; $('oyna').onclick = () => { Sound.play('dokun'); perde(basla); };
+$('evRaf').onclick = () => $('shelfBtn').click(); $('evUsta').onclick = () => $('ustaBtn').click();
+$('evAmb').onclick = () => { $('amb').click(); evCiz(); }; $('evSes').onclick = () => { $('snd').click(); evCiz(); };
 function newClay() { viewing = editing = null; held = false; look(1, EL0); lump(); clayTex(false); fresh = !prof.count; go('shape'); }
 $('panel').addEventListener('input', e => { if (e.target.id === 'nm') { viewing.name = e.target.value.trim() || 'Vazo'; clearTimeout(shelfTimer); shelfTimer = setTimeout(saveShelf, 600); } });
 for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
@@ -354,7 +399,7 @@ for (const box of [$('panel'), $('rail')]) box.addEventListener('click', e => {
     reset() { if (stage === 'paint') return sure(b, newClay); pushUndo(); lump(); draftSoon(); },
     fire: startFire, spin() { spin = !spin; repanel(); },
     fill() { const f = view.te > .6 ? 1 : 0, { x, tex } = FACE[f]; pushUndo(f); x.fillStyle = color; x.fillRect(0, 0, TW, TH); tex.needsUpdate = true; Sound.play('dokun', .8); hint(); draftSoon(); },
-    save: savePot, 'new': resume, photo, again() { editing = viewing; viewing = null; held = false; go('paint'); },
+    save: savePot, 'new': resume, photo, again() { editing = viewing; viewing = taslak = null; held = false; go('paint'); },
     del() { sure(b, () => { shelf = shelf.filter(s => s !== viewing); saveShelf(); resume(); openShelf(); }); }
   })[b.id]?.();
 });
@@ -372,7 +417,7 @@ function startFire() {
 // Uygulama arkaya atılınca bekleyen kayıtlar hemen yazılır
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; if (shelfTimer) saveShelf(); if (!held && (stage === 'paint' || (stage === 'shape' && !fresh))) saveDraft(); });
 let draftTimer; // yarım kalan iş sayfa yenilenince de dursun
-function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { if (held) return; try { localStorage.removeItem('comlek.draft'); } catch {} return; } saveDraft();   }, 1500); }
+function draftSoon() { clearTimeout(draftTimer); draftTimer = setTimeout(() => { if (stage === 'ev') return; if (g || stage === 'fire') return draftSoon(); if (stage === 'view') { if (held) return; try { localStorage.removeItem('comlek.draft'); } catch {} return; } saveDraft();   }, 1500); }
 const saveDraft = () => store('draft', { stage, edit: editing?.id, ...pack() });
 const pack = () => ({ R: R.map(r => +r.toFixed(3)), Ht: +Ht.toFixed(3), glaze, paint: stage === 'shape' ? null : pc.toDataURL('image/jpeg', .85), ins: stage === 'shape' || !inner ? null : ic.toDataURL('image/jpeg', .8) });
 function unpack(o, then) { R = o.R; Ht = o.Ht; glaze = o.glaze; dirty = true; if (!o.paint) return then(); clayTex(true); inner = !!o.ins;
@@ -395,16 +440,16 @@ function openShelf() {
   $('items').querySelectorAll('button').forEach((b, i) => { b.querySelector('img').src = shelf[i].thumb; b.querySelector('span').textContent = shelf[i].name; });
   $('shelf').hidden = false; $('closeShelf').focus();
 }
-const closeShelf = () => { $('shelf').hidden = true; $('shelfBtn').focus(); };
+const closeShelf = () => { $('shelf').hidden = true; $(stage === 'ev' ? 'evRaf' : 'shelfBtn').focus(); };
 $('shelfBtn').onclick = () => { Sound.play('dokun'); if (stage !== 'fire') openShelf(); }; $('closeShelf').onclick = closeShelf;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('shelf').hidden) closeShelf(); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && e.target.id !== 'nm') { e.preventDefault(); if (stage === 'shape' || stage === 'paint') doUndo(); } });
-$('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; if ((stage === 'shape' && !fresh) || stage === 'paint') held = saveDraft(); clearTimeout(draftTimer); editing = null; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
+$('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; const o = shelf[b.dataset.i]; if (stage === 'ev') held = !!taslak; else if ((stage === 'shape' && !fresh) || stage === 'paint') { taslak = null; held = saveDraft(); } clearTimeout(draftTimer); editing = null; unpack(o, () => { viewing = o; closeShelf(); go('view'); }); };
 $('amb').onclick = () => setAmb((prof.amb + 1) % AMB.length);
 const sndUI = () => { $('snd').innerHTML = icon(prof.snd ? 'on' : 'off'); label('snd', prof.snd ? 'Sesi kapat' : 'Sesi aç'); };
 let playing = false; const setSnd = on => { if (on !== playing) playing = Sound.toggle(); };
 $('snd').onclick = () => { prof.snd = !prof.snd; saveProf(); setSnd(prof.snd); sndUI(); };
 // Tarayıcı sesi ancak ilk dokunuştan sonra açtırır
-addEventListener('pointerup', e => { if (prof.snd && !e.target.closest?.('#snd')) setSnd(true); }, { once: true });
+addEventListener('pointerup', e => { if (prof.snd && !e.target.closest?.('#snd,#evSes')) setSnd(true); }, { once: true });
 
 // Fotoğraf: Claude içinde downloads yeteneği, normal sitede <a download>
 let saver = null;
@@ -437,7 +482,7 @@ function pace(ms) { // 50 karenin ortancası 60 fps'in altındaysa çözünürl�
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - prev, dt = Math.min(.05, ms / 1000); prev = now;
   if (!$('shelf').hidden || !$('usta').hidden) return; pace(ms);
-  const want = { shape: SPIN, fire: .4, paint: spin ? (tool === 'brush' ? .9 : .45) : 0, view: g || pts.size ? 0 : .35 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / SPIN); rub(dt); moveCam(dt); if (stage === 'shape' && g) knead(dt);
+  const want = { shape: SPIN, fire: .4, paint: spin ? (tool === 'brush' ? .9 : .45) : 0, view: g || pts.size ? 0 : .35, ev: .35 }[stage] * (calm ? .3 : 1); vel += (want - vel) * Math.min(1, dt * 3); wheel.rotation.y += vel * dt; Sound.wheel(vel / SPIN); rub(dt); moveCam(dt); if (stage === 'shape' && g) knead(dt);
   if (stage === 'fire') {
     const before = fireT; fireT += dt / 4.5; const heat = Math.sin(Math.min(1, fireT) * Math.PI);
     if (before < .5 && fireT >= .5) { clayTex(true); material(); }
@@ -463,7 +508,6 @@ Promise.all([loadShelf(), setAmb(prof.amb % AMB.length), ...jobs, ...AMB.map((_,
   // Işıklar, dokular ve gölgelendiriciler açılışta hazırlanır; oyun içinde takılma olmaz
   for (const i of AMB.keys()) { envMake(i); await new Promise(requestAnimationFrame); }
   texs.forEach(t => rd.initTexture(t)); rd.compile(sc, cam);
-  clayTex(false); const dr = load('draft', null), start = s => { go(s); requestAnimationFrame(t => { frame(t); Splash.ready(); }); };
-  if (dr) { fresh = false; editing = shelf.find(s => s.id === dr.edit) || null; if (dr.stage === 'paint') clayTex(true); unpack(dr, () => start(dr.stage === 'paint' ? 'paint' : 'shape')); } else start('shape');
+  taslak = load('draft', null); await evGoster(); requestAnimationFrame(t => { frame(t); Splash.ready(); });
 });
 }

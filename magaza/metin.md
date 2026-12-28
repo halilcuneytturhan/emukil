@@ -54,9 +54,9 @@ Gizlilik: https://halilcuneytturhan.github.io/emukil/privacy.html
 
 > PURPOSE AND AUDIENCE: EmuKil is a calm single-player pottery game for people who enjoy relaxing, creative play. The player shapes clay on a spinning wheel, fires it, paints it and builds a shelf of their own vases.
 >
-> HOW TO USE: No account or login is needed. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet.
+> HOW TO USE: No account or login is needed. Tap the large orange button on the home screen to start; a short guide (it can be skipped) explains every button the first time. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet.
 >
-> SUBSCRIPTION: The optional auto-renewable subscription "Usta Kart" (weekly, monthly, yearly) is opened from the crown button (top right). It unlocks 8 pattern collections (24 patterns, 32 colours; the first immediately, then one each week), a pearl glaze, and the three coin patterns. Restore, manage, privacy policy and terms links are on the same page. Coins are earned only by playing and are never sold.
+> SUBSCRIPTION: The optional auto-renewable subscription "Usta Kart" (weekly, monthly, yearly) is opened from "Usta Kart" on the home screen or the crown button (top right) during play. It unlocks 8 pattern collections (24 patterns, 32 colours; the first immediately, then one each week), a pearl glaze, and the three coin patterns. Restore, manage, privacy policy and terms links are on the same page. Coins are earned only by playing and are never sold.
 >
 > EXTERNAL SERVICES: Apple In-App Purchase, and RevenueCat to verify purchases with an anonymous ID. There is no other server, no AI service, no ads, no analytics and no tracking. The game works offline.
 >
