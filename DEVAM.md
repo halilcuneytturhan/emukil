@@ -6,7 +6,7 @@ Son güncelleme: 28 Aralık 2026. Kurallar `CLAUDE.md`'de.
 - Oyun tamam: şekil, fırın, içe ve dışa boyama, raf, siparişler, üç ortam, gerçek sesler.
 - Logo ailenin temiz kaynağından yeniden kabartıldı (eskisinin kenarında siyah noktacıklar vardı); ikon EmuTamir ve EmuKent düzeninde, altında "KİL" yazısı ve vazolarla.
 - 8 başlıklı mağaza afişi, iki boy (6.9 ve 6.3).
-- Codemagic hattı (`codemagic.yaml`) yazıldı; henüz çalıştırılmadı.
+- Codemagic hattı (`codemagic.yaml`) çalışıyor: 1.0.0 (202612281911) 28 Aralık 2026'da alındı, App Store Connect'te sürüme bağlandı. TestFlight iç test grubu "Emu ic test".
 - `npm test` hata bulunca artık başarısız sayılıyor; iç boyama bölümü eklendi.
 
 - Usta Kart aboneliği (27 Aralık 2026): 8 haftalık koleksiyon (24 motif, 32 renk), sedef sır, altınlı motifler. RevenueCat hakkı `usta`; fiyatlar EmuTamir ile aynı (₺29,99 / ₺109,99 / ₺899,99). Kurulum tablosu `magaza/metin.md`'de. Ücretsiz bir özellik kilitlenmedi.
@@ -18,10 +18,8 @@ Son güncelleme: 28 Aralık 2026. Kurallar `CLAUDE.md`'de.
 - App Privacy cevaplandı (Purchase History, App Functionality, kimliğe bağlı değil, takip yok) ve yayınlandı. Gizlilik ve destek sayfaları GitHub Pages'te yayında (`main` / `docs`). App Review iletişim bilgisi girildi.
 
 ## Kalan (sırayla)
-1. Codemagic `emukil_yayin` grubuna `REVENUECAT_IOS_KEY` (kullanıcı yapıştırır), sonra *iOS TestFlight*, dal `claude/usta-abonelik`.
-2. Build gelince sürüm sayfasında seç.
-3. TestFlight'tan iPhone'da dene ve ekran kaydı al: açılış, bir tur, taç düğmesi, sandbox satın alma, geri yükleme. EmuFit ve EmuAstro bu kayıt olmadığı için 2.1'den döndü.
-4. Kullanıcının onayıyla TEK gönderim: önce sürüm (paneli göndermeden kapat), sonra grup ve üç abonelik; **Items = 5** olmalı.
+1. TestFlight'tan iPhone'da dene ve ekran kaydı al: açılış, bir tur, taç düğmesi, sandbox satın alma, geri yükleme. EmuFit ve EmuAstro bu kayıt olmadığı için 2.1'den döndü.
+2. Kullanıcının onayıyla TEK gönderim: önce sürüm (paneli göndermeden kapat), sonra grup ve üç abonelik; **Items = 5** olmalı.
 
 ## Denenmedi
-Gerçek iPhone; imzalı derleme; gerçek satın alma (tarayıcı testinde mağaza örnektir).
+Gerçek iPhone; gerçek satın alma (tarayıcı testinde mağaza örnektir).
