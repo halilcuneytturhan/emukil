@@ -15,14 +15,13 @@ Son güncelleme: 28 Aralık 2026. Kurallar `CLAUDE.md`'de.
 - App Store Connect: "Usta Kart" grubu ve üç abonelik hazır (Level 1, "Prepare for Submission"). RevenueCat: uygulama, `usta` hakkı, `default` teklifi hazır.
 - Apple profili `emukil_appstore` (15 Aralık 2027'ye kadar) Codemagic'te; uygulama ve `emukil_yayin` grubu açıldı.
 - Mağaza sayfası dolduruldu: alt başlık, Oyunlar (Casual, Simulation), içerik hakları, yaş 4+, ücretsiz, 145 ülke, açıklama, anahtar kelimeler, inceleme notu, görseller, elle yayın.
-- App Privacy cevaplandı (Purchase History, App Functionality, kimliğe bağlı değil, takip yok) ama "Publish" denmedi.
+- App Privacy cevaplandı (Purchase History, App Functionality, kimliğe bağlı değil, takip yok) ve yayınlandı. Gizlilik ve destek sayfaları GitHub Pages'te yayında (`main` / `docs`). App Review iletişim bilgisi girildi.
 
 ## Kalan (sırayla)
 1. Codemagic `emukil_yayin` grubuna `REVENUECAT_IOS_KEY` (kullanıcı yapıştırır), sonra *iOS TestFlight*, dal `claude/usta-abonelik`.
-2. Dalı `main`'e al, GitHub Pages'i aç (`main` / `docs`); gizlilik ve destek sayfaları şu an 404. Sonra App Privacy'de "Publish".
-3. App Review iletişim bilgisi (ad, telefon, e-posta) ve build seçimi.
-4. TestFlight'tan iPhone'da dene ve ekran kaydı al: açılış, bir tur, taç düğmesi, sandbox satın alma, geri yükleme. EmuFit ve EmuAstro bu kayıt olmadığı için 2.1'den döndü.
-5. Kullanıcının onayıyla TEK gönderim: önce sürüm (paneli göndermeden kapat), sonra grup ve üç abonelik; **Items = 5** olmalı.
+2. Build gelince sürüm sayfasında seç.
+3. TestFlight'tan iPhone'da dene ve ekran kaydı al: açılış, bir tur, taç düğmesi, sandbox satın alma, geri yükleme. EmuFit ve EmuAstro bu kayıt olmadığı için 2.1'den döndü.
+4. Kullanıcının onayıyla TEK gönderim: önce sürüm (paneli göndermeden kapat), sonra grup ve üç abonelik; **Items = 5** olmalı.
 
 ## Denenmedi
 Gerçek iPhone; imzalı derleme; gerçek satın alma (tarayıcı testinde mağaza örnektir).
