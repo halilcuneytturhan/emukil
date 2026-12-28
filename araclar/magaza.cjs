@@ -4,10 +4,10 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const ekran = process.argv[2] || '6.9', port = +(process.argv[3] || 8500), yalniz = process.argv[4]?.split(',');
 const [W, H] = { 6.9: [440, 956], 6.3: [402, 874] }[ekran], UST = Math.round(H * .2), BANT = Math.round(W / 11), OH = H - UST - BANT;
 const D = path.join(__dirname, '..'), cikti = path.join(D, 'magaza', 'iphone_' + ekran); fs.mkdirSync(cikti, { recursive: true });
-const TIP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg' };
+const TIP = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.mp3': 'audio/mpeg' };
 const sunucu = http.createServer((q, r) => {
   const f = path.join(D, q.url === '/' ? 'index.html' : q.url.split('?')[0]); let b; try { b = fs.readFileSync(f); } catch { r.statusCode = 404; return r.end(); }
-  if (f.endsWith('game.js')) b = b.toString().replace('RATIOS = [2, 1.6, 1.3, 1]', 'RATIOS = [3, 3, 3, 3]').replace('  rd.render(sc, cam);\n}', '  if (window.CIZ) rd.render(sc, cam);\n}'); // 3x; sahne yalnız çekilecek karede çizilir
+  if (f.endsWith('game.js')) b = b.toString().replace('RATIOS = [2, 1.6, 1.3, 1]', 'RATIOS = [3, 3, 3, 3]').replace('innerHeight > 700', 'innerHeight > 600').replace('  rd.render(sc, cam);\n}', '  if (window.CIZ) rd.render(sc, cam);\n}'); // 3x; sahne yalnız çekilecek karede çizilir
   r.setHeader('content-type', TIP[path.extname(f)] || 'text/plain'); r.end(b);
 }).listen(port);
 
@@ -35,7 +35,7 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
     const cx = await b.newContext({ viewport: { width: W, height: OH }, deviceScaleFactor: dpr, isMobile: true, hasTouch: true }), p = await cx.newPage(); p.setDefaultTimeout(90000);
     p.on('pageerror', e => { console.log('SAYFA HATASI', e.message); process.exitCode = 1; });
     // iPhone uygulamasındaki gibi mağaza bağlı görünür
-    await p.addInitScript(() => { window.Yerel = { paylas() {}, magaza: { basla() {}, paketler: async () => [{ sure: 'yil', fiyat: '₺899,99', aylik: '₺74,99' }, { sure: 'ay', fiyat: '₺109,99' }, { sure: 'hafta', fiyat: '₺29,99' }] } }; });
+    await p.addInitScript(() => { window.Yerel = { paylas() {}, magaza: { basla() {}, paketler: async () => [{ sure: 'yil', fiyat: '₺899,99', tutar: 899.99, aylik: '₺74,99' }, { sure: 'ay', fiyat: '₺109,99', tutar: 109.99 }, { sure: 'hafta', fiyat: '₺29,99', tutar: 29.99 }] } }; });
     // Oyun saati kare sayısından yürür; yavaş makinede de hareketler aynı sayıda karede biter
     await p.addInitScript(() => { const r = requestAnimationFrame.bind(window), t0 = performance.now(); let t = t0; r(function s() { t += 50; r(s); }); window.requestAnimationFrame = f => r(() => f(t)); performance.now = () => t; });
     return p;
@@ -51,7 +51,7 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
   const kare = (p, n) => p.evaluate(n => new Promise(r => { const f = () => n-- > 0 ? requestAnimationFrame(f) : r(); f(); }), n);
   // Yükseklik t'nin önden bakışta ekrandaki yeri (js/game.js layout + aim)
   const yer = async (p, v, t) => {
-    const [ust, pan] = await p.evaluate(() => [document.querySelector('header').offsetHeight + 4, document.getElementById('panel').offsetHeight]);
+    const [ust, pan] = await p.evaluate(() => [document.querySelector('header').offsetHeight + 4, innerHeight - Math.min(...['panel', 'rail'].map(i => document.getElementById(i)).filter(e => e.id === 'panel' || e.classList.contains('yatay')).map(e => e.getBoundingClientRect().top))]);
     const bos = Math.max(160, OH - pan - ust), tan = Math.tan(14 * Math.PI / 180), d = Math.max(3.75 * OH / bos, 3.35 * OH / W) / (2 * tan), cy = ust + bos / 2, e = .17;
     const Y = t * v.Ht - 1.02, Z = v.R[Math.round(t * 80)], der = d - (Y * Math.sin(e) + Z * Math.cos(e));
     return cy - (Y * Math.cos(e) - Z * Math.sin(e)) / der * OH / 2 / tan;
@@ -68,9 +68,9 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
   const al = p => p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; return JSON.parse(localStorage['comlek.draft']); });
   const boyali = async (v, adimlar, ek) => { const p = await sayfa(1); await ac(p, taslak(v)); await boya(p, v, adimlar); if (ek) await ek(p); await kare(p, 3); const d = await al(p); await p.context().close(); return d; };
   const taslak = v => ({ stage: 'paint', R: v.R, Ht: v.Ht, glaze: v.sir, paint: null });
-  const cek = async p => { await p.evaluate(() => { window.CIZ = 1; }); await kare(p, 3); await p.evaluate(() => { window.CIZ = 0; }); return (await p.screenshot({ type: 'png' })).toString('base64'); };
+  const cek = async p => { await p.evaluate(() => { window.CIZ = 1; document.getElementById('toast').style.display = 'none'; }); await kare(p, 3); await p.evaluate(() => { window.CIZ = 0; }); return (await p.screenshot({ type: 'png' })).toString('base64'); };
   const kaydet = async (p, v) => { await bas(p, '#save'); await p.waitForSelector('#nm'); await p.fill('#nm', v.ad); await p.press('#nm', 'Enter'); await kare(p, 12); await p.waitForTimeout(900); };
-  const bitmis = async (v, amb, kamera = 0) => { const d = await boyali(v), p = await sayfa(3); await ac(p, d, { amb }); await kaydet(p, v); for (let i = 0; i < kamera; i++) await bas(p, '#cam'); await kare(p, 45); const r = await cek(p); await p.context().close(); return r; };
+  const bitmis = async (v, amb, kamera = 0, prof = {}) => { const d = await boyali(v), p = await sayfa(3); await ac(p, d, { amb, ...prof }); await kaydet(p, v); for (let i = 0; i < kamera; i++) await bas(p, '#cam'); await kare(p, 45); const r = await cek(p); await p.context().close(); return r; };
 
   const KARELER = [
     ['01_vazo', 'mercan', 'Kendi vazonu', 'elinle yap', () => bitmis(VAZO.cini, 0)],
@@ -83,25 +83,29 @@ const TAM = { coins: 240, order: 2, open: ['lale', 'yildiz', 'balik'], count: 9,
       await bas(p, '#fire'); await p.waitForFunction(() => parseInt(document.getElementById('heat').textContent) > 930); const r = await cek(p); await p.context().close(); return r;
     }],
     ['04_boya', 'deniz', 'Fırçayı al,', 'çinini boya', async () => { const v = VAZO.cini, d = await boyali(v, v.boya.slice(0, 6)), p = await sayfa(3); await ac(p, d); await bas(p, '#spin'); await bas(p, '#t-lale'); await bas(p, '#c3'); await kare(p, 10); await p.waitForTimeout(300); const r = await cek(p); await p.context().close(); return r; }],
-    ['05_ic', 'mercan', 'İçini de', 'unutma', async () => {
-      const icine = async p => { await bas(p, '#cam'); await bas(p, '#cam'); await kare(p, 45); };
-      const v = VAZO.kase, d = await boyali(v, v.boya, async p => {
-        await icine(p); await bas(p, '#c1'); await bas(p, '#fill'); await bas(p, '#c12'); await bas(p, '#t-balik'); await bas(p, '#size');
-        await p.mouse.move(W / 2, OH * .335); await p.mouse.down(); await kare(p, 2); await p.mouse.up();
-      }), p = await sayfa(3); await ac(p, d); await icine(p); await bas(p, '#t-balik'); await bas(p, '#c12'); const r = await cek(p); await p.context().close(); return r;
+    ['05_kagit', 'mercan', 'Tasarla,', 'gerçeğini yap', async () => { // ölçülü tasarım kâğıdı
+      const v = VAZO.cini, d = await boyali(v), p = await sayfa(3); await ac(p, d); await kaydet(p, v); await bas(p, '#photo'); await bas(p, '#payKagit'); await p.waitForFunction(() => !document.getElementById('payGonder').disabled && document.getElementById('payResim').alt.includes('kâğıdı'));
+      await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(400); const r = (await p.screenshot()).toString('base64'); await p.context().close(); return r;
     }],
-    ['06_siparis', 'gece', 'Siparişi tuttur,', 'altını kap', async () => {
-      const v = kil(2.06, [.46, .73, .8, .58, .37, .35, .5]), p = await sayfa(3); await ac(p, { stage: 'shape', R: v.R, Ht: v.Ht, glaze: 1, paint: null }, { amb: 1 });
-      await bas(p, '#ord'); await kare(p, 12); const r = await cek(p); await p.context().close(); return r;
+    ['06_siparis', 'gece', 'Her gün yeni', 'bir müşteri', async () => {
+      const v = kil(1.5, [.7, .72, .74, .7, .66]), p = await sayfa(3); await ac(p, { stage: 'shape', R: v.R, Ht: v.Ht, glaze: 1, paint: null }, { gun: { n: Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), k: 0, r: 0, m: 'lale', ok: 0 } });
+      await bas(p, '#ord'); await p.evaluate(() => document.activeElement.blur()); await kare(p, 12); const r = await cek(p); await p.context().close(); return r;
     }],
-    ['07_gece', 'gece', 'Şafak, yağmur,', 'yıldızlı gece', () => bitmis(VAZO.gece, 2)],
+    ['07_atolye', 'deniz', 'Altınla atölyeni', 'donat', () => bitmis(VAZO.gece, 2, 0, { esya: { nazar: 1, cay: 1, kaktus: 1, fener: 1, kilim: 1, ibrik: 1, tekne: 1 } })],
     ['08_raf', 'mercan', 'Yaptıkça', 'rafın dolsun', async () => {
       const p = await sayfa(1); for (const k of ['kase', 'gunes', 'seker', 'amfora', 'bahce', 'gece', 'deniz', 'mercan', 'cini']) { const v = VAZO[k]; await ac(p, taslak(v)); await boya(p, v); await kaydet(p, v); }
       const st = await p.evaluate(() => new Promise(r => { const q = indexedDB.open('emukil', 1); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('shelf'); g.onsuccess = () => r(g.result); }; }));
       const p3 = await sayfa(3); await ac(p3, null); await p3.evaluate(s => new Promise(r => { const q = indexedDB.open('emukil', 1); q.onsuccess = () => { const t = q.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(s, 'shelf'); t.oncomplete = r; }; }), st);
       await ac(p3, null); await bas(p3, '#shelfBtn'); await p3.evaluate(() => document.activeElement.blur()); await p3.waitForTimeout(500); const r = (await p3.screenshot()).toString('base64'); await p.context().close(); await p3.context().close(); return r;
     }],
-    ['09_usta', 'deniz', 'Usta Kart ile', '24 yeni desen', async () => { // abonelik içeriği: üyelik bütün koleksiyonları açacak kadar eski
+    ['09_ic', 'gece', 'İçini de', 'unutma', async () => {
+      const icine = async p => { await bas(p, '#cam'); await bas(p, '#cam'); await kare(p, 45); };
+      const v = VAZO.kase, d = await boyali(v, v.boya, async p => {
+        await icine(p); await bas(p, '#c1'); await bas(p, '#fill'); await bas(p, '#c12'); await bas(p, '#t-balik'); await bas(p, '#size');
+        await p.mouse.move(W / 2, OH * .335); await p.mouse.down(); await kare(p, 2); await p.mouse.up();
+      }), p = await sayfa(3); await ac(p, d); await icine(p); await bas(p, '#t-balik'); await bas(p, '#c12'); const r = await cek(p); await p.context().close(); return r;
+    }],
+    ['10_usta', 'deniz', 'Usta Kart ile', '24 yeni desen', async () => { // abonelik içeriği: üyelik bütün koleksiyonları açacak kadar eski
       const uye = { usta: true, usta0: Date.now() - 400 * 864e5 }, v = kil(2.1, [.5, .8, 1.02, 1, .74, .46, .4, .54]), t = { stage: 'paint', R: v.R, Ht: v.Ht, glaze: 3, paint: null }, p = await sayfa(3); await ac(p, t, uye);
       await boya(p, v, [['fill', 12], ['band', 0, .06, 0], ['karanfil', 3, .35, 2], ['band', 0, .56, 0], ['cintemani', 0, .67, 0], ['band', 3, .77, 0], ['sumbul', 1, .87, 0]]);
       await bas(p, '#t-karanfil'); await kare(p, 10); await p.waitForTimeout(300); const r = await cek(p); await p.context().close(); return r;
@@ -125,7 +129,7 @@ h1{position:absolute;inset:0 0 auto;height:${UST}px;padding-top:${W * .035}px;di
   };
   if (yalniz?.includes('abonelik')) { // App Store Connect'teki abonelik inceleme görseli
     const p = await sayfa(3); await p.setViewportSize({ width: W, height: H }); await ac(p, null);
-    await bas(p, '#ustaBtn'); await p.waitForSelector('.paketler'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(400); await p.screenshot({ path: path.join(D, 'magaza', 'abonelik_inceleme.png') }); await p.context().close(); console.log('abonelik görseli');
+    await bas(p, '#ustaBtn'); await p.waitForSelector('.planlar'); await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(400); await p.screenshot({ path: path.join(D, 'magaza', 'abonelik_inceleme.png') }); await p.context().close(); console.log('abonelik görseli');
   }
   for (const [ad, renk, s1, s2, f] of KARELER) if (!yalniz || yalniz.includes(ad.slice(0, 2))) await afis(ad, renk, s1, s2, await f());
   await b.close(); sunucu.close();

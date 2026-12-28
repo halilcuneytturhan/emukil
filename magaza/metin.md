@@ -14,7 +14,7 @@
 | SKU | `emukil` |
 | Telif (Copyright) | Diğer Emu uygulamalarındakiyle aynı |
 | Ülkeler | AB, Çin, Güney Kore ve Vietnam kapalı (EmuTamir ile aynı) |
-| Ekran görüntüleri | `iphone_6.9/` (1320 x 2868) ve `iphone_6.3/` (1206 x 2622), 9'ar kare, adlarındaki sırayla |
+| Ekran görüntüleri | `iphone_6.9/` (1320 x 2868) ve `iphone_6.3/` (1206 x 2622), 10'ar kare, adlarındaki sırayla |
 
 **Anahtar kelimeler** (en çok 100 karakter):
 `çömlek,vazo,seramik,kil,çark,boyama,rahatlatıcı,kapadokya,çini,sanat,tasarım,sakin,hobi,el işi`
@@ -29,13 +29,15 @@ Ellerini kile daldır. Dönen çarkta parmağınla şekil ver, fırınla, boya v
 - Fırça, bant ve lale, yıldız, balık gibi motiflerle içini de dışını da süsle
 - Mat, saten ya da parlak sır seç
 - Şafak, yağmur ve gece: üç ayrı atölye havası
-- Siparişteki şekli tuttur, altın kazan, yeni motifler aç
-- Vazonun fotoğrafını kaydet, arkadaşlarınla paylaş
+- Her gün yeni bir müşteri: istediği şekli, rengi ve motifi tuttur, altın kazan
+- Altınla atölyeni donat: bakır ibrik, kilim, gaz lambası, nazar boncuğu
+- Vazonu şık bir kartla arkadaşına gönder
+- Gerçeğini yapmak istersen ölçülü tasarım kâğıdını al: kesit, çap, hacim, desen ve renkler
 
 Hesap yok, reklam yok, internetsiz de oynanır.
 
 ÜCRETSİZ
-Çark, fırın, 14 renk, 7 motif, üç sır, siparişler, üç atölye havası ve sınırsız raf. Lale, yıldız ve balık motifleri oyunda kazandığın altınla açılır.
+Çark, fırın, 14 renk, 7 motif, üç sır, günün siparişi, atölye eşyaları, tasarım kâğıdı, üç atölye havası ve sınırsız raf. Lale, yıldız ve balık motifleri oyunda kazandığın altınla açılır.
 
 USTA KART
 İsteğe bağlı abonelik: haftalık, aylık ya da yıllık. İznik'ten Kapadokya'ya 8 koleksiyonda 24 yeni motif ve 32 yeni renk (ilki hemen, sonra her hafta biri açılır), ışıkta renk değiştiren sedef sır ve altın harcamadan açılan motifler.
@@ -54,7 +56,7 @@ Gizlilik: https://halilcuneytturhan.github.io/emukil/privacy.html
 
 > PURPOSE AND AUDIENCE: EmuKil is a calm single-player pottery game for people who enjoy relaxing, creative play. The player shapes clay on a spinning wheel, fires it, paints it and builds a shelf of their own vases.
 >
-> HOW TO USE: No account or login is needed. Tap the large orange button on the home screen to start; a short guide (it can be skipped) explains every button the first time. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet.
+> HOW TO USE: No account or login is needed. Tap the large orange button on the home screen to start; a short guide (it can be skipped) explains every button the first time. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The share button on a finished vase shows a picture card and a measured design sheet (dimensions for making the vase in real clay); both open the iOS share sheet. The "Günün siparişi" card on the home screen is a daily order: match the requested shape, colour and pattern to earn coins. The coin button (top left of the home screen) opens workshop decorations bought with those coins.
 >
 > SUBSCRIPTION: The optional auto-renewable subscription "Usta Kart" (weekly, monthly, yearly) is opened from "Usta Kart" on the home screen or the crown button (top right) during play. It unlocks 8 pattern collections (24 patterns, 32 colours; the first immediately, then one each week), a pearl glaze, and the three coin patterns. Restore, manage, privacy policy and terms links are on the same page. Coins are earned only by playing and are never sold.
 >

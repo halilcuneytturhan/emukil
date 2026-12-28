@@ -9,22 +9,26 @@
 <body>
 <canvas id="bg" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="gl" tabindex="0" aria-label="Çark. Kili yana sürükleyince genişler ya da daralır, yukarı sürükleyince uzar. Klavyede yukarı ve aşağı ok yer seçer, sağ genişletir, sol daraltır, Shift ile yukarı ve aşağı boyu değiştirir."></canvas>
-<header><span id="coins" role="img">0</span><i></i><button id="amb"></button><button id="snd"></button><button id="shelfBtn" aria-label="Raf" title="Raf"></button><button id="ustaBtn" aria-label="Usta Kart" title="Usta Kart" hidden></button></header>
-<button id="evBtn" aria-label="Ana sayfa" title="Ana sayfa" hidden></button>
+<header><button id="evBtn" aria-label="Ana sayfa" title="Ana sayfa" hidden></button><span id="coins" role="img">0</span><i></i><div class="ust4"><button id="amb"></button><button id="snd"></button><button id="shelfBtn" aria-label="Raf" title="Raf"></button><button id="ustaBtn" aria-label="Usta Kart" title="Usta Kart" hidden></button></div></header>
 <div id="hand" aria-hidden="true" hidden></div>
 <div id="order" role="img" hidden></div>
 <div id="heat" hidden>20°</div>
 <div id="rail" role="group" aria-label="Araçlar"></div>
 <section id="panel" aria-label="Boya ve adımlar"></section>
 <main id="ev" aria-label="Ana sayfa" hidden>
-  <button id="evYardim" aria-label="Nasıl oynanır" title="Nasıl oynanır"></button>
+  <button id="evAtolye" title="Atölye eşyaları"></button><button id="evYardim" aria-label="Nasıl oynanır" title="Nasıl oynanır"></button>
   <div class="mark" role="img" aria-label="EmuKil"><img class="emu" src="img/emu.webp" alt=""><img class="arc" src="img/arc.webp" alt=""><p aria-hidden="true"><i></i><b>K</b><b>İ</b><b>L</b><i></i></p></div>
-  <div class="alt"><button id="oyna"></button><p id="evNot"></p><div class="uc"><button id="evRaf"></button><button id="evUsta"></button><button id="evAmb"></button><button id="evSes"></button></div></div>
+  <div class="alt"><button id="evGun"></button><button id="oyna"></button><p id="evNot"></p><div class="uc"><button id="evRaf"></button><button id="evUsta"></button><button id="evAmb"></button><button id="evSes"></button></div></div>
 </main>
 <div id="shelf" role="dialog" aria-modal="true" aria-label="Raf" hidden><div class="in">
   <button id="closeShelf" aria-label="Kapat" title="Kapat"></button><div id="items"></div>
   <details><summary aria-label="Gizlilik" title="Gizlilik"></summary><p>EmuKil hesap istemez, reklam göstermez. Vazoların yalnızca bu cihazda durur; uygulamayı silersen onlar da silinir. iPhone uygulamasında aboneliğin geçerli olup olmadığı, adın sorulmadan RevenueCat ile doğrulanır.</p></details></div></div>
-<div id="usta" role="dialog" aria-modal="true" aria-label="Usta Kart" hidden><div class="in"><button id="ustaKapat" aria-label="Kapat" title="Kapat"></button><div id="ustaIc"></div></div></div>
+<div id="usta" role="dialog" aria-modal="true" aria-label="Usta Kart" hidden><button id="ustaKapat" aria-label="Kapat" title="Kapat"></button><div id="ustaIc"></div></div>
+<div id="dukkan" role="dialog" aria-modal="true" aria-labelledby="dukkanAd" hidden><div class="in"><div class="ust"><span id="dukkanAltin" class="altin" role="img"></span><h2 id="dukkanAd">Atölyen</h2><button id="dukkanKapat" aria-label="Kapat" title="Kapat"></button></div><div id="esyalar"></div></div></div>
+<div id="paylas" role="dialog" aria-modal="true" aria-label="Paylaş" hidden><div class="ust"><div role="tablist" class="sekme"><button id="payKart" role="tab">Kart</button><button id="payKagit" role="tab">Tasarım kâğıdı</button></div><button id="payKapat" aria-label="Kapat" title="Kapat"></button></div>
+  <div class="pencere"><img id="payResim" alt=""></div><div id="payBoy" hidden><button id="payAz" aria-label="Kısalt" title="Kısalt"></button><b id="payCm" role="status"></b><button id="payCok" aria-label="Uzat" title="Uzat"></button></div>
+  <div class="alt"><button id="payGonder" class="genis"></button><button id="payYalniz" class="yazi">Yalnız görseli kaydet</button></div></div>
+<div id="gun" role="dialog" aria-modal="true" aria-label="Günün siparişi" hidden><div class="kart"><button id="gunKapat" aria-label="Kapat" title="Kapat"></button><div id="gunIc"></div></div></div>
 <div id="perde" aria-hidden="true"></div>
 <div id="rehber" role="dialog" aria-modal="true" aria-labelledby="rehB" aria-describedby="rehM" hidden><div id="isik"></div><div id="rehKart"><b id="rehB"></b><p id="rehM"></p><div><small id="rehNo"></small><button id="atla">Atla</button><button id="rehIleri"></button></div></div></div>
 <div id="toast" role="status"></div>
@@ -36,5 +40,8 @@
 <script src="js/sound.js"></script>
 <script src="js/usta.js"></script>
 <script src="js/rehber.js"></script>
+<script src="js/gunluk.js"></script>
+<script src="js/esya.js"></script>
+<script src="js/paylas.js"></script>
 <script src="js/game.js"></script>
 </body></html>

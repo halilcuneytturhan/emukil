@@ -12,7 +12,7 @@
 
 ## Yapı
 
-- `js/game.js`: oyun; `js/scene.js`: atölye resmi, ışık haritası, ortamlar; `js/splash.js`: EMU açılışı; `js/sound.js`: ses motoru (gerçek kayıtlar `ses/`, kaynak ve lisans `ses/KAYNAK.md`, hazırlayan `araclar/ses/kil.py`); `js/rehber.js`: ilk oyun rehberi; `js/icons.js`: ikonlar; `js/usta.js`: Usta Kart aboneliği ve koleksiyonlar
+- `js/game.js`: oyun; `js/scene.js`: atölye resmi, ışık haritası, ortamlar; `js/splash.js`: EMU açılışı; `js/sound.js`: ses motoru (gerçek kayıtlar `ses/`, kaynak ve lisans `ses/KAYNAK.md`, hazırlayan `araclar/ses/kil.py`); `js/rehber.js`: ilk oyun rehberi; `js/icons.js`: ikonlar; `js/gunluk.js`: günün siparişi, müşteriler, renkler ve şekiller; `js/esya.js`: altınla alınan 3B atölye eşyaları; `js/paylas.js`: paylaşım kartı ve ölçülü tasarım kâğıdı; `js/usta.js`: Usta Kart aboneliği ve koleksiyonlar
 - `lib/three.kil.js`: three.js r160'ın yalnız kullanılan parçaları (`npm run three`)
 - `araclar/derle.mjs`: `www/` çıktısı; `araclar/yerel.js`: iPhone paylaşım menüsü
 - `araclar/marka/`: logo ve ikon üretimi (`marka.py`)
@@ -21,6 +21,7 @@
 ## Akıcılık
 
 - Kare hızı düşerse 3B çözünürlük 2x → 1x arasında kendiliğinden iner (`pace`).
+- Oyuncu dokunmadığında (ana sayfa, bitmiş vazo, 12 sn hareketsizlik) çizim saniyede 30 kareye iner; şarj harcamaz.
 - Gölge yalnızca kil ya da ışık değişince hesaplanır; dokular ve gölgelendiriciler açılışta hazırlanır.
 
 ## Görseller ve lisanslar
@@ -29,4 +30,4 @@
 - Kil, çark ve leğen dokuları `araclar/doku.py` ile üretildi; `img/` içindekiler bunların küçültülmüş webp'leri.
 - İki betik de `EMUKIL_KAYNAK` klasöründe kaynak dosyaları bekler.
 - Kaynak dokular ve modeller CC0: Poly Haven ve ambientCG (npm `aframe-enviropacks`, `fitout-assets` paketleri üzerinden).
-- `img/emu.webp`, `img/arc.webp`: EMU logosu, ailenin ortak kaynağından kil renkleriyle (`araclar/marka/marka.py`). Yazı tipleri Figtree ve afişlerde Baloo 2 (OFL), three.js (MIT).
+- `img/emu.webp`, `img/arc.webp`: EMU logosu, ailenin ortak kaynağından kil renkleriyle (`araclar/marka/marka.py`). Yazı tipleri Figtree, Usta Kart ekranında ve afişlerde Baloo 2 (OFL; oyundaki dosya yalnız Türkçe harflere küçültülmüştür), three.js (MIT).

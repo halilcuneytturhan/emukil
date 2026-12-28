@@ -9,7 +9,7 @@
 
 ## Kurallar
 - Düz JS, tarayıcıda derlemeden açılır; iOS için `npm run ios` `www/`yi üretir ve Capacitor'a eşitler. Node 24 ister.
-- Oyun çevrimdışı çalışır; reklam, hesap ve sunucu (database) yok. Tek gelir Usta Kart aboneliği (RevenueCat, hak `usta`): içerik ve satış sayfası `js/usta.js`, mağaza köprüsü `araclar/yerel.js`. Mağaza yoksa Usta Kart hiç görünmez. Ücretsiz bir özellik sonradan kilitlenmez. Gelir ya da veri düzeni değişirse `docs/privacy.html`, `magaza/metin.md`, oyundaki gizlilik yazısı ve App Privacy yanıtları birlikte değişir.
+- Oyun çevrimdışı çalışır; reklam, hesap ve sunucu (database) yok. Tek gelir Usta Kart aboneliği (RevenueCat, hak `usta`): içerik ve satış sayfası `js/usta.js`, mağaza köprüsü `araclar/yerel.js`. Satış sayfası EmuTamir'in Usta Kart ekranıyla aynı düzendedir (kullanıcı isteği): logo, söz, dört simge, süre seçici, kayan kartlar; yıllık seçili açılır. Mağaza yoksa Usta Kart hiç görünmez. Ücretsiz bir özellik sonradan kilitlenmez; günün siparişi, atölye eşyaları, paylaşım kartı ve tasarım kâğıdı ücretsizdir, altın parayla satılmaz. Gelir ya da veri düzeni değişirse `docs/privacy.html`, `magaza/metin.md`, oyundaki gizlilik yazısı ve App Privacy yanıtları birlikte değişir.
 - Arayüz ikonludur, yazı azdır; her düğmenin `aria-label`i Türkçe durur.
 - Renkler: zemin `#0d3b45`, kil `#E88E64`, altın `#F0B23C`, krem `#FFF0D4`. Açılış zemini iOS LaunchScreen ile aynıdır.
 - Kodla sentez ses üretme; sesler gerçek kayıttır (`ses/KAYNAK.md`).

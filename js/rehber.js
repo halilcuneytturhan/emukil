@@ -9,9 +9,9 @@ const Rehber = (() => {
       ['smooth', 'Düzelt', 'Kilin yüzeyindeki girinti çıkıntıları yumuşatır.'],
       ['undo', 'Geri al', 'Son yaptığını geri alır.'],
       ['cam', 'Bakış', 'Vazoya önden, yakından ya da yukarıdan bakarsın. İki parmakla da yaklaşabilirsin.'],
-      ['ord', 'Sipariş', 'Bir müşterinin istediği şekli gösterir. Benzetip fırına verirsen altın kazanırsın.'],
+      ['ord', 'Sipariş', 'Günün müşterisi ya da sıradaki sipariş. İstenen şekli tuttur, altın kazan.'],
       ['reset', 'Baştan başla', 'Kili ilk hâline döndürür.'],
-      ['coins', 'Altınların', 'Sipariş yapıp vazo kaydettikçe artar. Yeni motifleri bununla açarsın.'],
+      ['coins', 'Altınların', 'Sipariş yapıp vazo kaydettikçe artar. Motif açar, atölyene eşya alırsın.'],
       ['amb snd', 'Ortam ve ses', 'Soldaki atölyeyi şafak, yağmur ya da gece yapar. Sağdaki sesi açıp kapatır.'],
       ['shelfBtn', 'Raf', 'Bitirdiğin vazolar burada durur.'],
       ['ustaBtn', 'Usta Kart', 'Ek motif, renk ve sedef sır isteyenler için abonelik. Almadan da oynarsın.'],
@@ -26,13 +26,14 @@ const Rehber = (() => {
       ['fill', 'Hepsini boya', 'Vazonun dışını tek renge boyar. Yukarıdan bakarken içini boyar.'],
       ['glaze', 'Sır', 'Vazonun parlaklığını seçer: mat, saten ya da parlak.'],
       ['spin', 'Çark', 'Çarkı durdurur ya da döndürür. İnce iş için durdur.'],
-      ['cam undo', 'Bakış ve geri al', 'Üstteki bakışı değiştirir, alttaki son yaptığını geri alır.'],
+      ['cam', 'Bakış', 'Vazoya yakından ya da yukarıdan bakarsın. İçini boyamak için yukarıdan bak.'],
+      ['undo', 'Geri al', 'Son boyadığını geri alır.'],
       ['reset', 'Yeni kil', 'Bu vazoyu bırakıp yeni kille başlar. Onay için ikinci kez basman gerekir.'],
       ['save', 'Rafa kaldır', 'Boyaman bitince buna bas. Vazo rafına kaydedilir.']
     ],
     view: [
       ['nm', 'Vazona ad ver', 'Dokunup istediğin adı yaz.'],
-      ['photo', 'Fotoğraf', 'Vazonun fotoğrafını kaydeder ya da paylaşır.'],
+      ['photo', 'Paylaş', 'Vazonu arkadaşına gönder ya da gerçeğini yapmak için ölçülü tasarım kâğıdını al.'],
       ['again', 'Yeniden boya', 'Bu vazoyu tekrar boyamaya alır.'],
       ['del', 'Sil', 'Vazoyu raftan siler. Onay için ikinci kez basman gerekir.'],
       ['new', 'Yeni vazo', 'Çarka yeni kil koyar. Haydi, sıra sende!']

@@ -12,7 +12,7 @@ function magazaKur(apiKey) {
     async basla(f) { haber = f; try { await baglan(); haber(varMi((await Purchases.getCustomerInfo()).customerInfo)); } catch { /* çevrimdışı */ } },
     async paketler() {
       await baglan(); const o = (await Purchases.getOfferings()).current; teklif = { yil: o?.annual, ay: o?.monthly, hafta: o?.weekly };
-      const l = Object.entries(teklif).filter(([, p]) => p).map(([sure, p]) => ({ sure, fiyat: p.product.priceString, aylik: sure === 'yil' ? p.product.pricePerMonthString : null }));
+      const l = Object.entries(teklif).filter(([, p]) => p).map(([sure, p]) => ({ sure, fiyat: p.product.priceString, tutar: p.product.price, aylik: sure === 'yil' ? p.product.pricePerMonthString : null }));
       if (!l.length) throw Error('teklif boş'); return l;
     },
     async al(sure) {
@@ -24,9 +24,9 @@ function magazaKur(apiKey) {
 }
 if (Capacitor.isNativePlatform()) window.Yerel = {
   magaza: RC_ANAHTAR ? magazaKur(RC_ANAHTAR) : null,
-  async paylas(blob, ad) {
+  async paylas(blob, ad, yazi) {
     const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
     const { uri } = await Filesystem.writeFile({ path: ad, data, directory: Directory.Cache });
-    try { await Share.share({ files: [uri] }); } catch (e) { if (!/cancel/i.test(e?.message || e)) throw e; } // vazgeçmek hata değil
+    try { await Share.share({ files: [uri], ...(yazi ? { text: yazi } : {}) }); } catch (e) { if (!/cancel/i.test(e?.message || e)) throw e; } // vazgeçmek hata değil
   }
 };
