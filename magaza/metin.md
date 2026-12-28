@@ -64,7 +64,7 @@ Gizlilik: https://halilcuneytturhan.github.io/emukil/privacy.html
 >
 > REGIONAL DIFFERENCES: None. The app has the same features and content in every region where it is available. The interface is in Turkish.
 >
-> REGULATED INDUSTRY / THIRD-PARTY MATERIAL: The app is not in a regulated industry. The sound recordings are CC0 or MIT licensed and the font is under the SIL Open Font License.
+> REGULATED INDUSTRY / THIRD-PARTY MATERIAL: The app is not in a regulated industry. The sound recordings are CC0 or MIT licensed and the fonts are under the SIL Open Font License.
 >
 > USER CONTENT: Vases stay on the device. There is no user-generated content shared inside the app, no chat and no social features.
 
