@@ -52,7 +52,19 @@ Gizlilik: https://halilcuneytturhan.github.io/emukil/privacy.html
 
 **İnceleme notu (İngilizce yapıştır):**
 
-> EmuKil is a pottery game that works offline. No login is needed. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet. The optional subscription "Usta Kart" is opened from the crown button (top right): it unlocks 8 pattern collections (24 patterns, 32 colours; the first immediately, then one each week), a pearl glaze, and the three coin patterns. Restore and manage links are on the same page. Coins are earned only by playing and are never sold. There are no ads and no tracking. Purchases are verified with RevenueCat using an anonymous ID.
+> PURPOSE AND AUDIENCE: EmuKil is a calm single-player pottery game for people who enjoy relaxing, creative play. The player shapes clay on a spinning wheel, fires it, paints it and builds a shelf of their own vases.
+>
+> HOW TO USE: No account or login is needed. Drag the clay sideways to widen it and upward to raise it, tap the flame button to fire it, paint it, then tap the check button to put it on the shelf. The download button on a finished vase opens the share sheet.
+>
+> SUBSCRIPTION: The optional auto-renewable subscription "Usta Kart" (weekly, monthly, yearly) is opened from the crown button (top right). It unlocks 8 pattern collections (24 patterns, 32 colours; the first immediately, then one each week), a pearl glaze, and the three coin patterns. Restore, manage, privacy policy and terms links are on the same page. Coins are earned only by playing and are never sold.
+>
+> EXTERNAL SERVICES: Apple In-App Purchase, and RevenueCat to verify purchases with an anonymous ID. There is no other server, no AI service, no ads, no analytics and no tracking. The game works offline.
+>
+> REGIONAL DIFFERENCES: None. The app has the same features and content in every region where it is available. The interface is in Turkish.
+>
+> REGULATED INDUSTRY / THIRD-PARTY MATERIAL: The app is not in a regulated industry. The sound recordings are CC0 or MIT licensed and the font is under the SIL Open Font License.
+>
+> USER CONTENT: Vases stay on the device. There is no user-generated content shared inside the app, no chat and no social features.
 
 ## Abonelik kurulumu
 
