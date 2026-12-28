@@ -17,4 +17,4 @@
 - Değişiklikten sonra `npm test`; hata varsa çıkış kodu 1'dir. GitHub'daki *iOS kontrol* uygulamayı simülatörde açıp düğmelere basar.
 
 ## Yayın
-Yükleme Codemagic'ten (`codemagic.yaml`, Apple anahtarı "EmuFit ASC"). GitHub'daki *iOS TestFlight* yedektir. Yapı numarası 100 + çalıştırma sayısı; sürüm `project.pbxproj` → `MARKETING_VERSION`.
+Yükleme Codemagic'ten (`codemagic.yaml`, Apple anahtarı "EmuFit ASC"). GitHub'daki *iOS TestFlight* yedektir. Codemagic yapı numarası UTC tarih-saattir (`YYYYMMDDHHMM`); sürüm `project.pbxproj` → `MARKETING_VERSION`.
